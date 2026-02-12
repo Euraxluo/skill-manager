@@ -1,0 +1,5 @@
+{
+  "name": "OpenCode Skill Platform",
+  "description": "A developer-centric control plane for managing, discovering, and editing OpenCode agent skills with robust versioning and preview capabilities.",
+  "requestFramePermissions": []
+}

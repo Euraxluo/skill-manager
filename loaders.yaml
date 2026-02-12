@@ -1,0 +1,23 @@
+skills_directory: .skills
+
+loaders:
+  - name: s3-production
+    type: s3
+    enabled: true
+    namespace: default  # ← 该loader负责default namespace
+    config:
+      bucket: ${S3_BUCKET_NAME}
+      prefix: skills/
+      cache_dir: /tmp/opencode_skills
+      endpoint_url: ${S3_ENDPOINT_URL}
+      aws_access_key_id: ${AWS_ACCESS_KEY_ID}
+      aws_secret_access_key: ${AWS_SECRET_ACCESS_KEY}
+      region_name: ${AWS_REGION}
+  
+  - name: local-dev
+    type: filesystem
+    enabled: true
+    namespace: local  # ← 该loader负责local namespace
+    config:
+      source_dir: ./library/
+      use_symlink: true

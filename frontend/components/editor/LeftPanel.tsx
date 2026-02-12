@@ -1,0 +1,179 @@
+import { FolderPlus } from 'lucide-react';
+import { cn, formatDate } from '../../lib/utils';
+import { FileTree } from '../../components/FileTree';
+import { Input } from '../../components/ui/Input';
+import { TEMPLATE_PRESETS } from '../../constants/editor';
+
+interface LeftPanelProps {
+    leftPanel: 'files' | 'history';
+    setLeftPanel: (panel: 'files' | 'history') => void;
+    files: any[];
+    activeFile: string;
+    onFileSelect: (path: string) => void;
+    onFileDelete: (path: string) => void;
+    openFileCreator: () => void;
+    handleTemplateInstall: (preset: any) => void;
+    handleFileUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    history: any[];
+    showNewFileForm: boolean;
+    newFilePath: string;
+    setNewFilePath: (path: string) => void;
+    handleCreateCustomFile: () => void;
+    setShowNewFileForm: (show: boolean) => void;
+}
+
+export const LeftPanel = ({
+    leftPanel,
+    setLeftPanel,
+    files,
+    activeFile,
+    onFileSelect,
+    onFileDelete,
+    openFileCreator,
+    handleTemplateInstall,
+    handleFileUpload,
+    history,
+    showNewFileForm,
+    newFilePath,
+    setNewFilePath,
+    handleCreateCustomFile,
+    setShowNewFileForm
+}: LeftPanelProps) => {
+    const formatHistoryVersion = (version: unknown) => {
+        const raw = String(version ?? '').trim();
+        if (!raw) return 'v1.0.0';
+        if (raw.toLowerCase() === 'draft') return 'Draft';
+        return /^v/i.test(raw) ? raw : `v${raw}`;
+    };
+
+    return (
+        <div className="w-72 flex-shrink-0 bg-[#080b12] border-r border-border flex flex-col">
+            {/* Toggle between Files and History */}
+            <div className="flex bg-[#0F1117] border-b border-border">
+                <button
+                    onClick={() => setLeftPanel('files')}
+                    className={cn(
+                        "flex-1 px-4 py-2 text-xs font-medium transition-colors",
+                        leftPanel === 'files' ? "text-primary border-b-2 border-primary" : "text-text-muted hover:text-text"
+                    )}
+                >
+                    FILES
+                </button>
+                <button
+                    onClick={() => setLeftPanel('history')}
+                    className={cn(
+                        "flex-1 px-4 py-2 text-xs font-medium transition-colors",
+                        leftPanel === 'history' ? "text-primary border-b-2 border-primary" : "text-text-muted hover:text-text"
+                    )}
+                >
+                    HISTORY
+                </button>
+            </div>
+
+            {leftPanel === 'files' ? (
+                <>
+                    <FileTree
+                        files={files}
+                        activeFile={activeFile}
+                        onFileSelect={onFileSelect}
+                        onFileDelete={onFileDelete}
+                        onFileCreate={openFileCreator}
+                    />
+                    <div className="border-t border-border bg-[#0F1117] p-3 space-y-3">
+                        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-widest">Blueprint templates</div>
+                        {TEMPLATE_PRESETS.map((preset) => {
+                            const Icon = preset.icon;
+                            return (
+                                <button
+                                    key={preset.key}
+                                    onClick={() => handleTemplateInstall(preset)}
+                                    className="w-full flex items-start gap-2 p-2 rounded-md border border-border/40 hover:border-primary/60 hover:bg-primary/5 transition-colors text-left"
+                                >
+                                    <Icon className="w-4 h-4 text-primary mt-0.5" />
+                                    <div className="flex flex-col">
+                                        <span className="text-xs font-semibold text-text">{preset.label}</span>
+                                        <span className="text-[10px] text-text-muted leading-snug">{preset.description}</span>
+                                    </div>
+                                </button>
+                            );
+                        })}
+                        <div className="p-3 space-y-2">
+                            <button
+                                onClick={openFileCreator}
+                                className="w-full flex items-center gap-2 text-xs text-purple-400 hover:text-purple-300 hover:bg-purple-500/10 p-2 rounded transition-colors"
+                            >
+                                <FolderPlus className="w-3.5 h-3.5" />
+                                New File...
+                            </button>
+                            <label className="w-full flex items-center gap-2 text-xs text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 p-2 rounded transition-colors cursor-pointer">
+                                <input
+                                    type="file"
+                                    onChange={handleFileUpload}
+                                    className="hidden"
+                                    multiple={false}
+                                />
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                                </svg>
+                                Upload File...
+                            </label>
+                        </div>
+                        {showNewFileForm && (
+                            <div className="px-3 pb-3 space-y-2 border-t border-border pt-2">
+                                <label className="text-[10px] font-semibold text-text-muted uppercase">File Path</label>
+                                <Input
+                                    autoFocus
+                                    type="text"
+                                    value={newFilePath}
+                                    onChange={(e) => setNewFilePath(e.target.value)}
+                                    placeholder="references/variant.md"
+                                />
+                                <div className="flex gap-2 text-xs">
+                                    <button
+                                        onClick={handleCreateCustomFile}
+                                        className="flex-1 bg-primary text-white py-1 rounded"
+                                    >
+                                        Add
+                                    </button>
+                                    <button
+                                        onClick={() => setShowNewFileForm(false)}
+                                        className="px-2 py-1 border border-border rounded text-text-muted hover:text-white"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </>
+            ) : (
+                <div className="flex-1 overflow-y-auto p-4">
+                    <h3 className="text-sm font-semibold mb-4 text-text uppercase tracking-wide">Version History</h3>
+                    <div className="space-y-4 border-l border-border ml-2 pl-4">
+                        {history.map((item, idx) => {
+                            // 兼容前后端字段名差异
+                            const timestamp = item.timestamp || item.published_at || '';
+                            const changelog = item.changelog || item.message || '';
+                            const author = item.author || 'unknown';
+
+                            return (
+                                <div key={idx} className="relative group">
+                                    <div className="absolute -left-[22px] top-1.5 w-2.5 h-2.5 rounded-full bg-surface border-2 border-text-muted group-hover:border-primary group-hover:bg-primary transition-colors" />
+                                    <div className="flex items-center justify-between mb-1">
+                                        <span className="font-mono text-primary font-bold text-xs">{formatHistoryVersion(item.version)}</span>
+                                        <span className="text-[10px] text-text-muted">{formatDate(timestamp)}</span>
+                                    </div>
+                                    <p className="text-xs text-text mb-2">{changelog}</p>
+                                    <div className="flex items-center gap-2 text-[10px] text-text-muted">
+                                        <div className="w-4 h-4 rounded-full bg-gradient-to-br from-green-400 to-blue-500" />
+                                        <span>{author}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
