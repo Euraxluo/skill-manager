@@ -5,6 +5,17 @@ import { YamlHelper } from '../lib/yamlHelper';
 import { TemplatePreset } from '../constants/editor';
 import { api } from '../lib/api';
 
+type ConfirmIntent = 'primary' | 'danger';
+
+interface PendingConfirmation {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    cancelLabel: string;
+    intent: ConfirmIntent;
+    onConfirm: () => void;
+}
+
 export const getMimeType = (extension: string): string => {
     const map: Record<string, string> = {
         // Video
@@ -146,6 +157,21 @@ export const useFileManagement = (
     const [newFilePath, setNewFilePath] = useState('references/workflow.md');
     const newFileInputRef = useRef<HTMLInputElement | null>(null);
     const [monacoLanguages, setMonacoLanguages] = useState<any[]>([]);
+    const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation | null>(null);
+
+    const requestConfirmation = (payload: PendingConfirmation) => {
+        setPendingConfirmation(payload);
+    };
+
+    const cancelPendingConfirmation = () => {
+        setPendingConfirmation(null);
+    };
+
+    const confirmPendingAction = () => {
+        const action = pendingConfirmation?.onConfirm;
+        setPendingConfirmation(null);
+        action?.();
+    };
 
     // Initialize Monaco languages
     useEffect(() => {
@@ -244,12 +270,7 @@ export const useFileManagement = (
     };
 
     // Delete a file
-    const handleFileDelete = (path: string) => {
-        if (path === 'SKILL.md') return;
-        if (typeof window !== 'undefined') {
-            const confirmed = window.confirm(`Delete ${path}? This cannot be undone.`);
-            if (!confirmed) return;
-        }
+    const deleteFile = (path: string) => {
         setFiles((prev) => prev.filter(f => f.path !== path));
         setFileContents((prev) => {
             const { [path]: _, ...rest } = prev;
@@ -258,6 +279,18 @@ export const useFileManagement = (
         if (activeFile === path) {
             setActiveFile('SKILL.md');
         }
+    };
+
+    const handleFileDelete = (path: string) => {
+        if (path === 'SKILL.md') return;
+        requestConfirmation({
+            title: 'Delete File',
+            message: `Delete ${path}? This cannot be undone.`,
+            confirmLabel: 'Delete',
+            cancelLabel: 'Cancel',
+            intent: 'danger',
+            onConfirm: () => deleteFile(path)
+        });
     };
 
     // Create a new file
@@ -349,18 +382,26 @@ export const useFileManagement = (
 
     // Install template
     const handleTemplateInstall = (template: TemplatePreset) => {
-        if (files.some(f => f.path === template.path)) {
-            if (typeof window !== 'undefined') {
-                const confirmOverwrite = window.confirm(`${template.path} already exists. Overwrite?`);
-                if (!confirmOverwrite) return;
-            }
-        }
-        registerFile({
+        const installTemplate = () => registerFile({
             path: template.path,
             content: template.content,
             type: detectFileType(template.path),
             language: detectLanguageForPath(template.path, monacoLanguages)
         });
+
+        if (files.some(f => f.path === template.path)) {
+            requestConfirmation({
+                title: 'Overwrite File',
+                message: `${template.path} already exists. Overwrite?`,
+                confirmLabel: 'Overwrite',
+                cancelLabel: 'Cancel',
+                intent: 'primary',
+                onConfirm: installTemplate
+            });
+            return;
+        }
+
+        installTemplate();
     };
 
     // Update file content
@@ -376,6 +417,7 @@ export const useFileManagement = (
         fileContents,
         showNewFileForm,
         newFilePath,
+        pendingConfirmation,
         newFileInputRef,
         setFiles,
         setNewFilePath,
@@ -389,6 +431,8 @@ export const useFileManagement = (
         openFileCreator,
         handleTemplateInstall,
         handleGenericFileChange,
+        confirmPendingAction,
+        cancelPendingConfirmation,
         detectLanguageForPath: (path: string) => detectLanguageForPath(path, monacoLanguages),
         detectFileCategory
     };

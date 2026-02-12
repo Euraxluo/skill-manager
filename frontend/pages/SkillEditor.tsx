@@ -41,6 +41,7 @@ import { PreviewArea } from '../components/editor/PreviewArea';
 import { RightPanel } from '../components/editor/RightPanel';
 import { EditorDiff } from '../components/editor/EditorDiff';
 import { EditorSkeleton } from '../components/editor/EditorSkeleton';
+import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 
 export const SkillEditor = () => {
     // 1. Data Layer Hook
@@ -69,6 +70,7 @@ export const SkillEditor = () => {
         fileContents,
         showNewFileForm,
         newFilePath,
+        pendingConfirmation,
         newFileInputRef,
         setFiles,
         setNewFilePath,
@@ -82,6 +84,8 @@ export const SkillEditor = () => {
         openFileCreator,
         handleTemplateInstall,
         handleGenericFileChange,
+        confirmPendingAction,
+        cancelPendingConfirmation,
         detectLanguageForPath,
         detectFileCategory
     } = useFileManagement(
@@ -329,6 +333,17 @@ export const SkillEditor = () => {
                     />
                 )}
             </div>
+
+            <ConfirmDialog
+                open={!!pendingConfirmation}
+                title={pendingConfirmation?.title || ''}
+                message={pendingConfirmation?.message || ''}
+                confirmLabel={pendingConfirmation?.confirmLabel || 'Confirm'}
+                cancelLabel={pendingConfirmation?.cancelLabel || 'Cancel'}
+                intent={pendingConfirmation?.intent || 'primary'}
+                onConfirm={confirmPendingAction}
+                onCancel={cancelPendingConfirmation}
+            />
         </div>
     );
 };
