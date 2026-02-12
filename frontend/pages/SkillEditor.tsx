@@ -22,7 +22,7 @@
  * ============================================================================
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { EditorTab } from '../types';
@@ -59,7 +59,9 @@ export const SkillEditor = () => {
         setYamlContent,
         setMdContent,
         updateMetadataField,
-        saveSkill
+        saveSkill,
+        publishSkill,
+        switchVersion,
     } = useSkillData();
 
     // 2. File Management Hook
@@ -148,6 +150,13 @@ export const SkillEditor = () => {
     const [aiPrompt, setAiPrompt] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
     const [showAiPanel, setShowAiPanel] = useState(false);
+    const [showPublishModal, setShowPublishModal] = useState(false);
+    const [publishVersion, setPublishVersion] = useState('v1.0.0');
+    const [publishMessage, setPublishMessage] = useState('');
+    const [isPublishing, setIsPublishing] = useState(false);
+    const [publishError, setPublishError] = useState<string | null>(null);
+    const publishVersionInputRef = useRef<HTMLInputElement>(null);
+    const publishMessageInputRef = useRef<HTMLTextAreaElement>(null);
 
     const handleSave = async () => {
         const updatedSkill = await saveSkill(
@@ -157,6 +166,24 @@ export const SkillEditor = () => {
 
         if (updatedSkill?.files) {
             setFiles(updatedSkill.files);
+        }
+    };
+
+    const handlePublish = async () => {
+        const version = (publishVersionInputRef.current?.value ?? publishVersion).trim();
+        const message = (publishMessageInputRef.current?.value ?? publishMessage).trim() || 'Publish';
+        if (!version) return;
+        setPublishError(null);
+        setIsPublishing(true);
+        try {
+            await publishSkill(version, message);
+            setShowPublishModal(false);
+            setPublishMessage('');
+        } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            setPublishError(msg);
+        } finally {
+            setIsPublishing(false);
         }
     };
 
@@ -252,6 +279,7 @@ export const SkillEditor = () => {
                 isSaving={isSaving}
                 handleSave={handleSave}
                 isDraft={isDraft}
+                onPublishClick={() => { setPublishError(null); setShowPublishModal(true); }}
             />
 
             <div className="flex-1 overflow-hidden flex bg-[#1E1E1E]">
@@ -271,6 +299,7 @@ export const SkillEditor = () => {
                     setNewFilePath={setNewFilePath}
                     handleCreateCustomFile={handleCreateCustomFile}
                     setShowNewFileForm={setShowNewFileForm}
+                    onSwitchVersion={switchVersion}
                 />
 
                 {activeTab === 'editor' && (
@@ -344,6 +373,59 @@ export const SkillEditor = () => {
                 onConfirm={confirmPendingAction}
                 onCancel={cancelPendingConfirmation}
             />
+
+            {/* Publish version modal */}
+            {showPublishModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !isPublishing && (setShowPublishModal(false), setPublishError(null))}>
+                    <div className="bg-[#0F1117] border border-border rounded-lg p-6 w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
+                        <h3 className="text-lg font-semibold text-white mb-4">Publish version</h3>
+                        {publishError && (
+                            <div className="mb-4 p-3 rounded bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
+                                {publishError}
+                            </div>
+                        )}
+                        <div className="space-y-4">
+                            <div>
+                                <label className="text-xs text-text-muted block mb-1">Version (e.g. v1.0.0)</label>
+                                <input
+                                    ref={publishVersionInputRef}
+                                    className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm font-mono"
+                                    value={publishVersion}
+                                    onChange={e => setPublishVersion(e.target.value)}
+                                    placeholder="v1.0.0"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-xs text-text-muted block mb-1">Changelog message</label>
+                                <textarea
+                                    ref={publishMessageInputRef}
+                                    className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm resize-none"
+                                    rows={3}
+                                    value={publishMessage}
+                                    onChange={e => setPublishMessage(e.target.value)}
+                                    placeholder="Describe this version..."
+                                />
+                            </div>
+                        </div>
+                        <div className="flex gap-2 mt-6 justify-end">
+                            <button
+                                className="px-4 py-2 border border-border rounded text-text-muted hover:text-white"
+                                onClick={() => !isPublishing && setShowPublishModal(false)}
+                                disabled={isPublishing}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="px-4 py-2 bg-primary text-white rounded hover:opacity-90 disabled:opacity-50"
+                                onClick={handlePublish}
+                                disabled={isPublishing || !publishVersion.trim()}
+                            >
+                                {isPublishing ? 'Publishing...' : 'Publish'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

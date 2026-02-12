@@ -20,6 +20,7 @@ interface LeftPanelProps {
     setNewFilePath: (path: string) => void;
     handleCreateCustomFile: () => void;
     setShowNewFileForm: (show: boolean) => void;
+    onSwitchVersion?: (version: string) => void;
 }
 
 export const LeftPanel = ({
@@ -37,7 +38,8 @@ export const LeftPanel = ({
     newFilePath,
     setNewFilePath,
     handleCreateCustomFile,
-    setShowNewFileForm
+    setShowNewFileForm,
+    onSwitchVersion,
 }: LeftPanelProps) => {
     const formatHistoryVersion = (version: unknown) => {
         const raw = String(version ?? '').trim();
@@ -164,9 +166,20 @@ export const LeftPanel = ({
                                         <span className="text-[10px] text-text-muted">{formatDate(timestamp)}</span>
                                     </div>
                                     <p className="text-xs text-text mb-2">{changelog}</p>
-                                    <div className="flex items-center gap-2 text-[10px] text-text-muted">
-                                        <div className="w-4 h-4 rounded-full bg-gradient-to-br from-green-400 to-blue-500" />
-                                        <span>{author}</span>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2 text-[10px] text-text-muted">
+                                            <div className="w-4 h-4 rounded-full bg-gradient-to-br from-green-400 to-blue-500" />
+                                            <span>{author}</span>
+                                        </div>
+                                        {onSwitchVersion && String(item.version ?? '').toLowerCase() !== 'draft' && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onSwitchVersion(String(item.version))}
+                                                className="text-[10px] text-primary hover:underline"
+                                            >
+                                                Switch
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             );

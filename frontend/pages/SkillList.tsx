@@ -82,9 +82,46 @@ export const SkillList = () => {
     });
   }, [skills, selectedKeywords]);
 
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newSkillId, setNewSkillId] = useState('');
+  const [validateResult, setValidateResult] = useState<{ valid: boolean; available: boolean; message: string } | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+
   const handleCreateNew = () => {
-    const newId = `draft-${Date.now()}`;
-    navigate(`/skill/${newId}/edit?new=true&namespace=${encodeURIComponent(namespace)}`);
+    setNewSkillId('');
+    setValidateResult(null);
+    setShowCreateModal(true);
+  };
+
+  const handleValidateId = async () => {
+    const id = newSkillId.trim();
+    if (!id) {
+      setValidateResult({ valid: false, available: false, message: '请输入 Skill ID' });
+      return;
+    }
+    setIsValidating(true);
+    setValidateResult(null);
+    try {
+      const res = await api.validateSkillId(id, namespace);
+      setValidateResult(res);
+    } catch (e) {
+      setValidateResult({
+        valid: false,
+        available: false,
+        message: e instanceof Error ? e.message : '校验请求失败',
+      });
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const handleConfirmCreate = () => {
+    const id = newSkillId.trim();
+    if (!id || !validateResult?.valid || !validateResult?.available) return;
+    setShowCreateModal(false);
+    setNewSkillId('');
+    setValidateResult(null);
+    navigate(`/skill/${encodeURIComponent(id)}/edit?new=true&namespace=${encodeURIComponent(namespace)}`);
   };
 
   const toggleKeyword = (k: string) => {
@@ -98,6 +135,7 @@ export const SkillList = () => {
   const formatVersion = (version?: string) => {
     const raw = (version || '').trim();
     if (!raw) return 'v1.0.0';
+    if (raw.toLowerCase() === 'draft') return 'Draft';
     return /^v/i.test(raw) ? raw : `v${raw}`;
   };
 
@@ -223,7 +261,7 @@ export const SkillList = () => {
                   <div className="col-span-4">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-text group-hover:text-primary transition-colors text-base">{skill.name}</span>
-                      {skill.id.startsWith('draft') && (
+                      {String(skill.version || '').trim().toLowerCase() === 'draft' && (
                         <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-500 text-[10px] font-mono border border-yellow-500/20">DRAFT</span>
                       )}
                     </div>
@@ -265,6 +303,74 @@ export const SkillList = () => {
           )}
         </div>
       </div>
+
+      {/* New Skill: enter skill id + validate */}
+      {showCreateModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onClick={() => setShowCreateModal(false)}
+        >
+          <div
+            className="bg-[#0F1117] border border-border rounded-lg p-6 w-full max-w-md shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-semibold text-white mb-4">新建 Skill</h3>
+            <p className="text-xs text-text-muted mb-3">
+              Skill ID 即路径标识，仅允许字母、数字、连字符(-)、下划线(_)，创建后不可修改。
+            </p>
+            <input
+              type="text"
+              value={newSkillId}
+              onChange={(e) => {
+                setNewSkillId(e.target.value);
+                setValidateResult(null);
+              }}
+              placeholder="e.g. my-csv-analyzer"
+              className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm font-mono placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-primary mb-3"
+              autoFocus
+            />
+            {validateResult && (
+              <p
+                className={cn(
+                  'text-sm mb-3',
+                  validateResult.valid && validateResult.available
+                    ? 'text-green-400'
+                    : 'text-amber-400'
+                )}
+              >
+                {validateResult.valid && validateResult.available
+                  ? '该 ID 可用'
+                  : validateResult.message}
+              </p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="px-4 py-2 border border-border rounded text-text-muted hover:text-white"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleValidateId}
+                disabled={isValidating || !newSkillId.trim()}
+                className="px-4 py-2 border border-primary/50 text-primary rounded hover:bg-primary/10 disabled:opacity-50"
+              >
+                {isValidating ? '校验中…' : '校验'}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCreate}
+                disabled={!validateResult?.valid || !validateResult?.available}
+                className="px-4 py-2 bg-primary text-white rounded hover:opacity-90 disabled:opacity-50"
+              >
+                创建
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

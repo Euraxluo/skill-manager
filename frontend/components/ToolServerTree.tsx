@@ -78,6 +78,7 @@ export const ToolServerTree: React.FC<ToolServerTreeProps> = ({
                             return (
                                 <div
                                     key={tool.name}
+                                    data-testid={`tool-row-${tool.name}`}
                                     className={cn(
                                         "flex items-start gap-3 p-2 rounded-md group transition-all",
                                         isInteractive && "cursor-pointer",

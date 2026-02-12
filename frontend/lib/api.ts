@@ -84,7 +84,14 @@ class ApiClient {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        let detail = errorText;
+        try {
+          const parsed = JSON.parse(errorText);
+          if (typeof parsed?.detail === 'string') detail = parsed.detail;
+        } catch {
+          /* use raw errorText */
+        }
+        throw new Error(detail);
       }
 
       // Handle empty responses
@@ -154,6 +161,17 @@ class ApiClient {
   }
 
   /**
+   * 校验 Skill ID 格式及是否已被占用（新建技能前调用）
+   */
+  async validateSkillId(
+    skillId: string,
+    namespace: string = 'local'
+  ): Promise<{ valid: boolean; available: boolean; message: string }> {
+    const path = `/v1/skills/validate-id?skill_id=${encodeURIComponent(skillId)}&namespace=${encodeURIComponent(namespace)}`;
+    return this.request<{ valid: boolean; available: boolean; message: string }>('GET', path);
+  }
+
+  /**
    * 获取技能版本历史
    */
   async getSkillHistory(id: string, namespace: string = 'default'): Promise<SkillHistoryEntry[]> {
@@ -220,6 +238,20 @@ class ApiClient {
     };
 
     return this.request<PublishResult>('POST', '/v1/skills/publish', request);
+  }
+
+  /**
+   * 切换技能当前版本（将 latest 指向指定版本）
+   */
+  async switchSkillVersion(
+    id: string,
+    version: string,
+    namespace: string = 'default'
+  ): Promise<PublishResult> {
+    return this.request<PublishResult>(
+      'POST',
+      `/v1/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/switch?namespace=${encodeURIComponent(namespace)}`
+    );
   }
 
   /**

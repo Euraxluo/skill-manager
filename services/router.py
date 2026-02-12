@@ -94,6 +94,43 @@ async def list_skills(
             
     return SkillListResponse(items=summary_items, total=total)
 
+
+def _validate_skill_id_format(skill_id: str) -> tuple[bool, str]:
+    """校验 skill_id 格式：单一路径段，仅允许字母、数字、连字符、下划线。返回 (valid, message)。"""
+    sid = (skill_id or "").strip()
+    if not sid:
+        return False, "Skill ID 不能为空"
+    if sid in (".", "..") or "/" in sid or "\\" in sid:
+        return False, "Skill ID 不能包含 / 或 \\"
+    if not all(c.isalnum() or c in "-_" for c in sid):
+        return False, "Skill ID 仅允许字母、数字、连字符(-)、下划线(_)"
+    if len(sid) > 128:
+        return False, "Skill ID 长度不能超过 128"
+    return True, ""
+
+
+@router.get("/validate-id")
+async def validate_skill_id(
+    skill_id: str = Query(..., min_length=1),
+    namespace: str = Query(..., min_length=1, pattern=NAMESPACE_PATTERN),
+):
+    """
+    校验 Skill ID 格式及是否已被占用（新建技能前调用）。
+    返回 valid（格式是否合法）、available（是否可用，即未存在）。
+    """
+    valid, msg = _validate_skill_id_format(skill_id)
+    if not valid:
+        return {"valid": False, "available": False, "message": msg}
+    service = get_skill_service()
+    try:
+        existing = await service.get_skill(skill_id, namespace)
+        if existing is not None:
+            return {"valid": True, "available": False, "message": "该 Skill ID 已被使用"}
+        return {"valid": True, "available": True, "message": ""}
+    except ValueError as e:
+        return {"valid": False, "available": False, "message": str(e)}
+
+
 @router.get("/{skill_id}", response_model=SkillDefinition)
 async def get_skill(skill_id: str, namespace: str = Query(..., min_length=1, pattern=NAMESPACE_PATTERN)):
     """

@@ -10,7 +10,7 @@ export const useSkillData = () => {
     const [searchParams] = useSearchParams();
     const isNew = searchParams.get('new') === 'true';
     const namespace = searchParams.get('namespace') || 'default';
-    const { drafts, addDraft } = useSkillStore();
+    const { drafts, addDraft, removeDraft } = useSkillStore();
 
     const [skill, setSkill] = useState<SkillDefinition | null>(null);
     const [loading, setLoading] = useState(!isNew);
@@ -101,21 +101,20 @@ export const useSkillData = () => {
         init();
     }, [id, isNew, namespace, drafts]);
 
-    // Separate effect for fetching history
+    // Fetch history whenever we have an id (including "new" skills after they've been saved/published)
     useEffect(() => {
         const fetchHistory = async () => {
-            if (id && !isNew) {
-                try {
-                    const historyData = await api.getSkillHistory(id, namespace);
-                    setHistory(historyData);
-                } catch (e) {
-                    console.error("Failed to load history", e);
-                    setHistory([]);
-                }
+            if (!id) return;
+            try {
+                const historyData = await api.getSkillHistory(id, namespace);
+                setHistory(historyData);
+            } catch (e) {
+                console.error("Failed to load history", e);
+                setHistory([]);
             }
         };
         fetchHistory();
-    }, [id, isNew, namespace]);
+    }, [id, namespace]);
 
     // Update metadata field
     const updateMetadataField = (field: keyof SkillDefinition, value: any) => {
@@ -190,6 +189,42 @@ export const useSkillData = () => {
         return updatedSkill;
     };
 
+    // Refresh skill + history from API (e.g. after publish or switch version)
+    const refreshSkillAndHistory = async () => {
+        if (!id) return;
+        try {
+            const [loadedSkill, historyData] = await Promise.all([
+                api.getSkillById(id, namespace),
+                api.getSkillHistory(id, namespace),
+            ]);
+            setSkill(loadedSkill);
+            setHistory(historyData);
+            const skillDoc = loadedSkill.files?.find(f => f.path === 'SKILL.md');
+            const skillDocContent = typeof skillDoc?.content === 'string' ? skillDoc.content : null;
+            if (skillDocContent) {
+                const { yaml, markdown } = YamlHelper.extractFrontmatter(skillDocContent);
+                setYamlContent(yaml || loadedSkill.metadata || '');
+                setMdContent(markdown || loadedSkill.instruction || '');
+            }
+        } catch (e) {
+            console.error('Failed to refresh skill/history', e);
+        }
+    };
+
+    const publishSkill = async (version: string, message: string) => {
+        if (!id || !skill) return;
+        await api.publishSkill(id, version, message, { ...skill, namespace });
+        await refreshSkillAndHistory();
+        // 发布成功后，本地 draft 由后端清理，这里同步清除前端的 draft 状态
+        removeDraft(id);
+    };
+
+    const switchVersion = async (version: string) => {
+        if (!id) return;
+        await api.switchSkillVersion(id, version, namespace);
+        await refreshSkillAndHistory();
+    };
+
     // Compute history to include draft if exists
     const historyWithDraft = (() => {
         if (id && drafts[id]) {
@@ -219,6 +254,9 @@ export const useSkillData = () => {
         setYamlContent,
         setMdContent,
         updateMetadataField,
-        saveSkill
+        saveSkill,
+        refreshSkillAndHistory,
+        publishSkill,
+        switchVersion,
     };
 };

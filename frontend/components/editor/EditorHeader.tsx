@@ -1,4 +1,4 @@
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -13,6 +13,7 @@ interface EditorHeaderProps {
     isSaving: boolean;
     handleSave: () => void;
     isDraft: boolean;
+    onPublishClick?: () => void;
 }
 
 export const EditorHeader = ({
@@ -22,7 +23,8 @@ export const EditorHeader = ({
     activeFileLanguage,
     isSaving,
     handleSave,
-    isDraft
+    isDraft,
+    onPublishClick,
 }: EditorHeaderProps) => {
     const navigate = useNavigate();
     const scope = skill.namespace || skill.author || 'local';
@@ -69,6 +71,16 @@ export const EditorHeader = ({
                     <Save className="w-4 h-4" />
                     Save
                 </Button>
+                {onPublishClick && (
+                    <Button
+                        onClick={onPublishClick}
+                        variant="secondary"
+                        className="border border-primary/50 text-primary hover:bg-primary/10"
+                    >
+                        <Upload className="w-4 h-4" />
+                        Publish
+                    </Button>
+                )}
             </div>
         </header>
     );

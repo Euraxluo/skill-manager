@@ -225,8 +225,17 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
 
     async def get_skill(self, skill_id: str, namespace: str) -> Optional[SkillDefinition]:
         ns = self._safe_namespace(namespace)
-        prefix = f"{self._skill_root(ns, skill_id)}/latest"
-        return await self._load_skill_from_prefix(skill_id, ns, prefix)
+        skill_root = self._skill_root(ns, skill_id)
+        latest_prefix = f"{skill_root}/latest"
+        draft_prefix = f"{skill_root}/draft"
+        if await self.store.exists(f"{latest_prefix}/SKILL.md"):
+            return await self._load_skill_from_prefix(skill_id, ns, latest_prefix)
+        if await self.store.exists(f"{draft_prefix}/SKILL.md"):
+            skill = await self._load_skill_from_prefix(skill_id, ns, draft_prefix)
+            if skill:
+                skill.version = "Draft"
+            return skill
+        return None
 
     async def get_skill_version(self, skill_id: str, version: str, namespace: str) -> Optional[SkillDefinition]:
         ns = self._safe_namespace(namespace)
@@ -235,18 +244,34 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
 
     async def list_skills(self, namespace: str) -> List[SkillSummary]:
         ns = self._safe_namespace(namespace)
-        latest_prefix = f"skills/{ns}/"
-        keys = await self.store.list_objects(latest_prefix)
-        skill_md_keys = [k for k in keys if k.endswith("/latest/SKILL.md")]
+        prefix = f"skills/{ns}/"
+        keys = await self.store.list_objects(prefix)
+        latest_keys = [k for k in keys if k.endswith("/latest/SKILL.md")]
+        draft_keys = [k for k in keys if k.endswith("/draft/SKILL.md")]
+
+        def skill_id_from_key(key: str, suffix: str) -> str | None:
+            # key: skills/{ns}/{skill_id}/latest/SKILL.md or .../draft/SKILL.md
+            parts = key.split("/")
+            if len(parts) < 5 or parts[0] != "skills" or parts[1] != ns:
+                return None
+            if not key.endswith(suffix):
+                return None
+            return parts[2]
+
+        latest_ids = {skill_id_from_key(k, "/latest/SKILL.md") for k in latest_keys}
+        latest_ids.discard(None)
+        draft_only_ids = {skill_id_from_key(k, "/draft/SKILL.md") for k in draft_keys}
+        draft_only_ids.discard(None)
+        draft_only_ids -= latest_ids
 
         out: List[SkillSummary] = []
-        for key in skill_md_keys:
-            # skills/{ns}/{skill_id}/latest/SKILL.md
+
+        for key in latest_keys:
             parts = key.split("/")
             if len(parts) < 5 or parts[0] != "skills" or parts[1] != ns:
                 continue
             skill_id = parts[2]
-            latest_dir = "/".join(parts[:-1])  # .../latest
+            latest_dir = "/".join(parts[:-1])
             try:
                 content = await self.store.read_text(key)
                 parsed = SkillMarkdownAdapter.parse(
@@ -279,6 +304,36 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                 )
             except Exception as e:
                 logger.warning(f"Failed to list/parse skill summary from {key}: {e}")
+
+        for skill_id in draft_only_ids:
+            draft_key = f"skills/{ns}/{skill_id}/draft/SKILL.md"
+            if not await self.store.exists(draft_key):
+                continue
+            try:
+                content = await self.store.read_text(draft_key)
+                parsed = SkillMarkdownAdapter.parse(
+                    content,
+                    location=self.store.location_for_key(draft_key),
+                    skill_id_fallback=skill_id,
+                )
+                if not parsed:
+                    continue
+                out.append(
+                    SkillSummary(
+                        id=skill_id,
+                        name=parsed.name or skill_id,
+                        namespace=ns,
+                        description=parsed.description or "",
+                        when_to_use=parsed.when_to_use or "",
+                        tags=getattr(parsed, "tags", []),
+                        latest_version="Draft",
+                        s3_key=draft_key,
+                        updated_at=datetime.now(timezone.utc),
+                    )
+                )
+            except Exception as e:
+                logger.warning(f"Failed to list/parse draft summary for {skill_id}: {e}")
+
         return out
 
     async def save_draft(self, request: DraftRequest) -> DraftResult:
@@ -347,6 +402,11 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                     success=False,
                     message=f"Cannot publish skill {request.id}: no draft found",
                 )
+            if await self.store.exists(version_key):
+                return PublishResult(
+                    success=False,
+                    message=f"Version '{version}' already exists for this skill. Use a new version string or switch to the existing version from History.",
+                )
             await self._copy_prefix(draft_prefix, version_prefix)
 
             await self.store.delete_prefix(latest_prefix)
@@ -392,6 +452,9 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                 s3_path=version_key,
             )
             await self.store.put_json(history_key, history_record.model_dump(mode="json"))
+
+            # Clear draft after publish: published content is now in latest/ and versions/; draft is gone until next save.
+            await self.store.delete_prefix(draft_prefix)
 
             return PublishResult(
                 success=True,

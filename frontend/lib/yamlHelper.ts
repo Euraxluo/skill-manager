@@ -72,17 +72,15 @@ export const YamlHelper = {
     },
 
     /**
-     * 将对象序列化为 YAML 文本
+     * 将对象序列化为 YAML 文本（与后端 loaders.models.SkillFrontmatter 对齐）
+     * 仅输出后端 schema 包含的 frontmatter 字段；version 由后端 meta.json 管理，不写入此处。
      */
     dump: (data: Partial<SkillDefinition>): string => {
         const fields = [
             { key: 'name', val: data.name || '' },
-            { key: 'version', val: data.version || '' },
             { key: 'description', val: `"${(data.description || '').replace(/"/g, '\\"')}"` },
             { key: 'when_to_use', val: `"${(data.when_to_use || '').replace(/"/g, '\\"')}"` },
             { key: 'allowed_tools', val: `[${(data.allowed_tools || []).map(t => `"${t}"`).join(', ')}]` },
-            { key: 'tags', val: `[${(data.tags || []).map(t => `"${t}"`).join(', ')}]` },
-            { key: 'author', val: data.author || '' },
         ];
 
         return fields.map(f => `${f.key}: ${f.val}`).join('\n');
