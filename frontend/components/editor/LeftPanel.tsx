@@ -1,3 +1,4 @@
+import React from 'react';
 import { FolderPlus } from 'lucide-react';
 import { cn, formatDate } from '../../lib/utils';
 import { FileTree } from '../../components/FileTree';

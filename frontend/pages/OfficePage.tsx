@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useEffect, Suspense, memo, useMemo } from "react";
+import React, { useLayoutEffect, useRef, useEffect, Suspense, memo, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useOfficeStore, useResolvedLanguage } from "../store/useOfficeStore";
 import { getDocumentType } from "../utils/office/utils";

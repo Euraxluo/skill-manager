@@ -1,3 +1,4 @@
+import React from 'react';
 import { PanelLeft, PanelRight, PanelLeftClose, PanelRightClose } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/Tabs';
 import { EditorTab } from '../../types';

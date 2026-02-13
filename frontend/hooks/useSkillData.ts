@@ -7,7 +7,7 @@ import { YamlHelper } from '../lib/yamlHelper';
 
 export const useSkillData = () => {
     const { id } = useParams<{ id: string }>();
-    const [searchParams] = useSearchParams();
+    const [searchParams, setSearchParams] = useSearchParams();
     const isNew = searchParams.get('new') === 'true';
     const namespace = searchParams.get('namespace') || 'default';
     const { drafts, addDraft, removeDraft } = useSkillStore();
@@ -229,6 +229,11 @@ export const useSkillData = () => {
             await api.saveDraft(id, updatedSkill);
             await new Promise(r => setTimeout(r, 500));
             await refreshHistory();
+            if (isNew) {
+                const next = new URLSearchParams(searchParams);
+                next.delete('new');
+                setSearchParams(next, { replace: true });
+            }
         } catch (e) {
             console.error(e);
         } finally {
@@ -280,10 +285,10 @@ export const useSkillData = () => {
         await refreshSkillAndHistory();
     };
 
-    const viewVersion = async (version: string) => {
-        if (!id) return;
+    const viewVersion = async (version: string): Promise<'ok' | 'draft_missing' | 'error'> => {
+        if (!id) return 'error';
         const target = String(version || '').trim();
-        if (!target) return;
+        if (!target) return 'error';
         try {
             const loadedSkill = await api.getSkillVersion(id, target, namespace);
             setSkill(loadedSkill);
@@ -306,13 +311,15 @@ export const useSkillData = () => {
                 }
             }
             await refreshHistory();
+            return 'ok';
         } catch (e) {
             // Cross-tab race: draft may be published/cleared elsewhere.
             if (target.toLowerCase() === 'draft') {
                 await refreshHistory();
-                return;
+                return 'draft_missing';
             }
-            throw e;
+            console.error('Failed to view version', e);
+            return 'error';
         }
     };
 

@@ -1,3 +1,4 @@
+import React from 'react';
 import Editor from '@monaco-editor/react';
 import { Box, Cpu, FileText, Download, Edit, Image as ImageIcon, Video } from 'lucide-react';
 import DocViewer, { DocViewerRenderers } from '@cyntler/react-doc-viewer';

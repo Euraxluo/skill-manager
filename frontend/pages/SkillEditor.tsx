@@ -42,6 +42,7 @@ import { RightPanel } from '../components/editor/RightPanel';
 import { EditorDiff } from '../components/editor/EditorDiff';
 import { EditorSkeleton } from '../components/editor/EditorSkeleton';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+import { Toast } from '../components/ui/Toast';
 
 const inferSkillFileType = (path: string) => {
     if (path === 'SKILL.md') return 'skill' as const;
@@ -76,6 +77,7 @@ export const SkillEditor = () => {
         setMdContent,
         updateMetadataField,
         saveSkill,
+        refreshSkillAndHistory,
         publishSkill,
         switchVersion,
         viewVersion,
@@ -190,6 +192,25 @@ export const SkillEditor = () => {
     const [publishError, setPublishError] = useState<string | null>(null);
     const publishVersionInputRef = useRef<HTMLInputElement>(null);
     const publishMessageInputRef = useRef<HTMLTextAreaElement>(null);
+    const [toast, setToast] = useState<{ message: string; variant: 'info' | 'error' } | null>(null);
+    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const showToast = useCallback((message: string, variant: 'info' | 'error' = 'info') => {
+        setToast({ message, variant });
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setToast(null);
+            toastTimerRef.current = null;
+        }, 2500);
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) {
+                clearTimeout(toastTimerRef.current);
+            }
+        };
+    }, []);
 
     const handleSave = async () => {
         const updatedSkill = await saveSkill(
@@ -219,6 +240,26 @@ export const SkillEditor = () => {
             setIsPublishing(false);
         }
     };
+
+    const handleViewVersion = useCallback(async (version: string) => {
+        const target = String(version || '').trim().toLowerCase();
+        try {
+            const result = await viewVersion(version);
+            if (result === 'draft_missing') {
+                await refreshSkillAndHistory();
+                showToast('Draft 已被发布并清理，已切回 latest', 'info');
+            } else if (result === 'error') {
+                showToast('查看该版本失败，请稍后重试', 'error');
+            }
+        } catch {
+            if (target === 'draft') {
+                await refreshSkillAndHistory();
+                showToast('Draft 已被发布并清理，已切回 latest', 'info');
+            } else {
+                showToast('查看该版本失败，请稍后重试', 'error');
+            }
+        }
+    }, [viewVersion, refreshSkillAndHistory, showToast]);
 
     const currentParsedTools = useMemo(() => {
         return parsedMetadata.allowed_tools || [];
@@ -332,7 +373,7 @@ export const SkillEditor = () => {
                     handleCreateCustomFile={handleCreateCustomFile}
                     setShowNewFileForm={setShowNewFileForm}
                     onSwitchVersion={switchVersion}
-                    onViewVersion={viewVersion}
+                    onViewVersion={handleViewVersion}
                     pendingChangeMap={createSkillChat.pendingChangeMap}
                     latestVersion={latestVersion ?? (skill as { latest_version?: string })?.latest_version ?? latestVersionFallback}
                 />
@@ -469,6 +510,7 @@ export const SkillEditor = () => {
                     </div>
                 </div>
             )}
+            {toast && <Toast message={toast.message} variant={toast.variant} />}
         </div>
     );
 };

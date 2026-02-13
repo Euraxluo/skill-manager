@@ -1,3 +1,4 @@
+import React from 'react';
 import { DiffEditor } from '@monaco-editor/react';
 import { YamlHelper } from '../../lib/yamlHelper';
 import type { PendingChange } from '../../hooks/useCreateSkillChat';
