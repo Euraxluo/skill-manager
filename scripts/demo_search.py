@@ -12,6 +12,7 @@ skills = []
 # Skill 1: CSV Summarizer (此技能没有显式的关键词匹配查询)
 skills.append(SkillDefinition(
     id="csv-data-summarizer",
+    namespace="default",
     name="CSV Data Summarizer",
     instruction="Analyzes CSV files and provides comprehensive summaries.",
     description="Analyzes CSV files, generates summary stats, and plots quick visualizations using Python and pandas.",
@@ -21,6 +22,7 @@ skills.append(SkillDefinition(
 # Skill 2: Document Co-authoring
 skills.append(SkillDefinition(
     id="doc-coauthoring",
+    namespace="default",
     name="Document Co-authoring",
     instruction="Helps users write and edit documents.",
     description="Collaboratively edit documents with the user.",
@@ -30,6 +32,7 @@ skills.append(SkillDefinition(
 # Skill 3: Image Generator
 skills.append(SkillDefinition(
     id="image-gen",
+    namespace="default",
     name="Image Generator",
     instruction="Generates images from text descriptions.",
     description="Create images based on prompts.",

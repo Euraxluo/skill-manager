@@ -15,11 +15,12 @@ logger = logging.getLogger(__name__)
 
 class FilesystemSkillLoader:
 
-    def __init__(self, source_dir: str = None, use_symlink: bool = False):
+    def __init__(self, source_dir: str = None, use_symlink: bool = False, namespace: str = "default"):
         self.source_dir = Path(source_dir) if source_dir else None
         self.use_symlink = use_symlink
+        self.namespace = str(namespace or "").strip() or "default"
         self.adapter_chain = SkillAdapterChain([
-            SkillMarkdownAdapter(),
+            SkillMarkdownAdapter(default_namespace=self.namespace),
         ])
         self._skills_cache = {}
         self._initialized = False
@@ -169,6 +170,8 @@ class FilesystemSkillLoader:
                 try:
                     skill = await self.adapter_chain.load(file_path)
                     if skill:
+                        # Runtime namespace is defined by loader binding, not markdown frontmatter.
+                        skill.namespace = self.namespace
                         # Scan for assets in the same directory
                         assets = self._scan_assets(file_path.parent)
                         skill.assets = assets

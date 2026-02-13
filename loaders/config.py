@@ -95,7 +95,7 @@ class LoaderConfig:
         if loader_type == 's3':
             loader = await LoaderConfig._create_s3_loader(config)
         elif loader_type == 'filesystem':
-            loader = await LoaderConfig._create_filesystem_loader(config)
+            loader = await LoaderConfig._create_filesystem_loader(config, namespace)
         else:
             raise ValueError(
                 f"Invalid loader config for '{name}': unknown loader type '{loader_type}'. "
@@ -129,13 +129,14 @@ class LoaderConfig:
         return loader
     
     @staticmethod
-    async def _create_filesystem_loader(config: Dict[str, Any]):
+    async def _create_filesystem_loader(config: Dict[str, Any], namespace: str):
         """创建Filesystem Loader"""
         from .filesystem.filesystem_loader import FilesystemSkillLoader
         
         loader = FilesystemSkillLoader(
             source_dir=config.get('source_dir'),
-            use_symlink=config.get('use_symlink', False)
+            use_symlink=config.get('use_symlink', False),
+            namespace=namespace,
         )
         await loader.initialize()
         return loader

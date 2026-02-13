@@ -40,6 +40,7 @@ async def test_save_to_cache_supports_cache_version_override(monkeypatch, tmp_pa
     loader = SplitBrainS3Loader(bucket_name="skills", cache_dir=str(tmp_path))
     skill = SkillDefinition(
         id="demo-skill",
+        namespace="default",
         name="Demo Skill",
         description="demo",
         version="v1.0.0",
@@ -121,6 +122,7 @@ async def test_request_urgent_without_background_worker_does_not_hang():
         async def load_skill(self, skill_id: str, namespace: str = "default"):
             return SkillDefinition(
                 id=skill_id,
+                namespace=namespace,
                 name="Urgent",
                 description="demo",
                 version="v1.0.0",

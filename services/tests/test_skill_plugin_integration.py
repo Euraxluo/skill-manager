@@ -34,6 +34,7 @@ async def test_skill_manager_flow_is_stable_with_noop_plugin_system():
 
     skill = SkillDefinition(
         id="plugin-flow-skill",
+        namespace="default",
         name="Plugin Flow Skill",
         description="test",
         instruction="do things",

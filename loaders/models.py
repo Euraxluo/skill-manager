@@ -38,7 +38,7 @@ class SkillRuntimeConfig(BaseModel):
     """
     model_config = ConfigDict(populate_by_name=True)
 
-    namespace: str = Field(default="default", description="Namespace")
+    namespace: str = Field(..., description="Namespace")
     context: str = Field(default="production")
     agent: str = Field(default="default")
     when_to_use: str = Field(default="", description="Condition for activation", alias="when-to-use")
@@ -64,6 +64,8 @@ class SkillFrontmatter(SkillRuntimeConfig):
     """
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
 
+    # Namespace in markdown frontmatter is optional and ignored by parser runtime routing.
+    namespace: Optional[str] = Field(default=None, description="Namespace")
     id: Optional[str] = None
     name: Optional[str] = None
     description: Optional[str] = None

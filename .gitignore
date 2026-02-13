@@ -74,3 +74,5 @@ Thumbs.db
 # search/rerank_model/
 
 .skills/
+.uv-cache
+.cursor

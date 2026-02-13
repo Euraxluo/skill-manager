@@ -132,6 +132,7 @@ class SkillService:
                     skill_md,
                     location=str(skill_md_path),
                     skill_id_fallback=skill_dir.name,
+                    namespace=ns,
                 )
                 if not parsed:
                     continue

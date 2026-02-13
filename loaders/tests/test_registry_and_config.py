@@ -65,6 +65,7 @@ def test_registry_get_skill_works_with_normalized_namespace():
             if skill_id == "s1" and namespace == "team-a":
                 return SkillDefinition(
                     id="s1",
+                    namespace=namespace,
                     name="S1",
                     description="desc",
                     instruction="inst",

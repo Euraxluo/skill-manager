@@ -376,6 +376,7 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                     content,
                     location=self.store.location_for_key(key),
                     skill_id_fallback=skill_id,
+                    namespace=ns,
                 )
                 if not parsed:
                     continue
@@ -413,6 +414,7 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                     content,
                     location=self.store.location_for_key(draft_key),
                     skill_id_fallback=skill_id,
+                    namespace=ns,
                 )
                 if not parsed:
                     continue
@@ -614,6 +616,7 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                     switched_md,
                     location=self.store.location_for_key(version_key),
                     skill_id_fallback=skill_id,
+                    namespace=ns,
                 )
                 if switched_skill:
                     summary_name = switched_skill.name or summary_name
@@ -810,6 +813,7 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                 content,
                 location=self.store.location_for_key(skill_key),
                 skill_id_fallback=skill_id,
+                namespace=namespace,
             )
             if not parsed:
                 return None

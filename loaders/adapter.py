@@ -22,6 +22,8 @@ class SkillAdapter(ABC):
 
 
 class SkillMarkdownAdapter(SkillAdapter):
+    def __init__(self, default_namespace: str = "default"):
+        self.default_namespace = str(default_namespace or "").strip() or "default"
     
     def can_handle(self, path: Path) -> bool:
         return path.name == "SKILL.md"
@@ -29,13 +31,25 @@ class SkillMarkdownAdapter(SkillAdapter):
     async def load(self, path: Path) -> Optional[SkillDefinition]:
         try:
             content = path.read_text(encoding='utf-8')
-            return self.parse(content, location=str(path), skill_id_fallback=path.parent.name)
+            return self.parse(
+                content,
+                location=str(path),
+                skill_id_fallback=path.parent.name,
+                namespace=self.default_namespace,
+            )
         except Exception as e:
             logger.error(f"Failed to load markdown skill from {path}: {e}")
             return None
 
     @classmethod
-    def parse(cls, content: str, location: Optional[str] = None, skill_id_fallback: Optional[str] = None, assets: Optional[Dict[str, Any]] = None) -> Optional[SkillDefinition]:
+    def parse(
+        cls,
+        content: str,
+        location: Optional[str] = None,
+        skill_id_fallback: Optional[str] = None,
+        assets: Optional[Dict[str, Any]] = None,
+        namespace: Optional[str] = None,
+    ) -> Optional[SkillDefinition]:
         """
         解析 SKILL.md 内容 (Shared logic for Filesystem and S3)
         """
@@ -76,6 +90,11 @@ class SkillMarkdownAdapter(SkillAdapter):
             skill_data = frontmatter.model_dump(exclude_none=True)
             # Namespace source-of-truth is storage path / loader config, not markdown frontmatter.
             skill_data.pop("namespace", None)
+
+            ns = str(namespace or "").strip()
+            if not ns:
+                logger.warning(f"Missing runtime namespace for: {location}")
+                return None
             
             # 构造 files 列表包含自身
             skill_files = []
@@ -90,6 +109,7 @@ class SkillMarkdownAdapter(SkillAdapter):
                 "name": skill_data.get('name', skill_id.replace('-', ' ').replace('_', ' ').title()),
                 "instruction": markdown_body,
                 "description": skill_data.get('description') or markdown_body[:100].replace('\n', ' '),
+                "namespace": ns,
                 "location": location,
                 "assets": assets or {},
                 "files": skill_files

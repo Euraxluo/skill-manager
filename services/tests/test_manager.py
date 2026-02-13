@@ -31,6 +31,7 @@ def create_test_skill(
     """创建测试用的 SkillDefinition"""
     return SkillDefinition(
         id=skill_id,
+        namespace="default",
         name=name,
         description=description,
         when_to_use=when_to_use,

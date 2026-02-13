@@ -388,6 +388,7 @@ def skill(
 
         skill_def = SkillDefinition(
             id=final_skill_name,
+            namespace="default",
             name=final_skill_name.replace('_', ' ').title(),
             version=version,
             description=final_instruction[:100],

@@ -345,6 +345,7 @@ async def list_skills_in_namespace(namespace: str, limit: int = 20) -> dict:
                     skill_md.read_text(encoding="utf-8"),
                     location=str(skill_md),
                     skill_id_fallback=skill_dir.name,
+                    namespace=ns,
                 )
                 if parsed:
                     name = parsed.name or name
