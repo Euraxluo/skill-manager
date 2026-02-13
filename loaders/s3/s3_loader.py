@@ -6,17 +6,21 @@ import logging
 import asyncio
 import json
 import time
+import os
 import shutil
 from pathlib import Path
 from typing import Optional, List, Dict, Set, Any
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 try:
     import boto3
+    from botocore.config import Config
     from botocore.exceptions import ClientError
     BOTO3_AVAILABLE = True
 except ImportError:
     BOTO3_AVAILABLE = False
+    Config = None
 
 from .models import DownloadTask
 from ..models import (
@@ -32,6 +36,10 @@ from ..models import (
 from ..adapter import SkillMarkdownAdapter
 
 logger = logging.getLogger("skill.s3_loader")
+
+# Storage path layout: logical path under bucket is always skills/{namespace}/{skill_id}/...
+# (see storage_backend._skill_root). This is NOT the S3 config prefix (self.prefix).
+SKILLS_LOGICAL_PREFIX = "skills/"
 
 # Reuse PriorityDownloadQueue from s3_loader.py
 class PriorityDownloadQueue:
@@ -251,7 +259,34 @@ class SplitBrainS3Loader:
             session_kwargs['region_name'] = region_name
         if endpoint_url:
             session_kwargs['endpoint_url'] = endpoint_url
-        
+
+        s3_host = ""
+        if endpoint_url:
+            try:
+                s3_host = (urlparse(endpoint_url).hostname or "").strip().lower()
+            except Exception:
+                s3_host = ""
+        disable_proxy_for_local_endpoint = s3_host in {"127.0.0.1", "localhost", "::1"}
+
+        max_pool_connections = max(32, max_concurrent_downloads * 4)
+        if Config is not None:
+            config_kwargs: Dict[str, Any] = {"max_pool_connections": max_pool_connections}
+            if disable_proxy_for_local_endpoint:
+                config_kwargs["proxies"] = {}
+                logger.info(
+                    "Detected local S3 endpoint '%s'; disabling proxy for boto3 S3 client.",
+                    endpoint_url,
+                )
+            session_kwargs["config"] = Config(**config_kwargs)
+        elif disable_proxy_for_local_endpoint and (
+            os.getenv("HTTP_PROXY") or os.getenv("HTTPS_PROXY")
+        ):
+            logger.warning(
+                "Local S3 endpoint '%s' with proxy env detected, but botocore Config is unavailable. "
+                "Consider unsetting HTTP(S)_PROXY / ALL_PROXY or setting NO_PROXY for localhost.",
+                endpoint_url,
+            )
+
         self.s3_client = boto3.client('s3', **session_kwargs)
             
         # Memory Index (Merged View of Snapshot + Journal)
@@ -266,7 +301,11 @@ class SplitBrainS3Loader:
         
         
         
-        logger.info(f"Initialized SplitBrainS3Loader: bucket={bucket_name}")
+        logger.info(
+            "Initialized SplitBrainS3Loader: bucket=%s prefix=%r",
+            bucket_name,
+            self.prefix or "(empty)",
+        )
         
         # Priority Queue
         self.download_queue = PriorityDownloadQueue(self)
@@ -360,13 +399,23 @@ class SplitBrainS3Loader:
         return (cls._normalize_namespace(namespace), skill_id)
 
     def _resolve_summary_s3_key(self, key: str) -> str:
+        """
+        Resolve s3_key from index to the full bucket key.
+        - Stored s3_key may be logical path (SKILLS_LOGICAL_PREFIX + ns/id/...) or
+          already full key (config prefix + logical path).
+        - When self.prefix (from config) is set, full key = prefix + logical path.
+          Only prepend if the key is not already the full key.
+        """
         normalized = key.lstrip("/")
-        if self.prefix and not normalized.startswith(self.prefix):
-            return f"{self.prefix}{normalized}"
-        return normalized
+        if not self.prefix:
+            return normalized
+        # Already full key? (full key = config prefix + SKILLS_LOGICAL_PREFIX + ...)
+        if normalized.startswith(self.prefix + SKILLS_LOGICAL_PREFIX):
+            return normalized
+        return f"{self.prefix}{normalized}"
 
     def _default_latest_s3_key(self, namespace: str, skill_id: str) -> str:
-        base = f"skills/{namespace}/{skill_id}/latest/SKILL.md"
+        base = f"{SKILLS_LOGICAL_PREFIX}{namespace}/{skill_id}/latest/SKILL.md"
         return self._resolve_summary_s3_key(base)
 
     def _merge_summary_from_journal(self, entry: JournalEntry) -> SkillSummary:
@@ -488,10 +537,17 @@ class SplitBrainS3Loader:
              return cached
         
         # Download from S3 (using s3_key from summary)
+        skill_key = self._resolve_summary_s3_key(summary.s3_key)
+        logger.info(
+            "Downloading skill content: skill_id=%s bucket=%s prefix=%r index_s3_key=%r resolved_key=%r",
+            skill_id,
+            self.bucket_name,
+            self.prefix or "(empty)",
+            summary.s3_key,
+            skill_key,
+        )
         try:
             async with self.semaphore:
-                skill_key = self._resolve_summary_s3_key(summary.s3_key)
-                logger.info(f"Downloading content for {skill_id} from {skill_key}")
                 resp = await asyncio.to_thread(
                     self.s3_client.get_object,
                     Bucket=self.bucket_name,
@@ -503,7 +559,8 @@ class SplitBrainS3Loader:
             skill_def = SkillMarkdownAdapter.parse(
                 content, 
                 location=f"s3://{self.bucket_name}/{skill_key}",
-                skill_id_fallback=skill_id
+                skill_id_fallback=skill_id,
+                namespace=summary.namespace,
             )
             
             if skill_def:
@@ -523,7 +580,13 @@ class SplitBrainS3Loader:
                 return skill_def
                 
         except Exception as e:
-            logger.error(f"Failed to download skill {skill_id}: {e}")
+            logger.error(
+                "Failed to download skill: skill_id=%s bucket=%s resolved_key=%r error=%s",
+                skill_id,
+                self.bucket_name,
+                skill_key,
+                e,
+            )
             return None
 
     def list_skills(self) -> List[SkillSummary]:
@@ -566,6 +629,8 @@ class SplitBrainS3Loader:
         if path.exists():
             try:
                 data = json.loads(path.read_text(encoding='utf-8'))
+                if "namespace" not in data or not str(data.get("namespace") or "").strip():
+                    data["namespace"] = self._normalize_namespace(namespace)
                 return SkillDefinition(**data)
             except Exception as e:
                 logger.warning(f"Failed to load cache file {path}: {e}")
@@ -624,12 +689,19 @@ class SplitBrainS3Loader:
         synced_count = 0
         for skill_summary in summaries:
             try:
-                await self.download_skill_to_local(
+                synced = await self.download_skill_to_local(
                     skill_summary.id,
                     local_dir,
                     namespace=skill_summary.namespace,
                 )
-                synced_count += 1
+                if synced is not None:
+                    synced_count += 1
+                else:
+                    logger.warning(
+                        "Skipped syncing %s/%s because SKILL.md could not be downloaded.",
+                        skill_summary.namespace,
+                        skill_summary.id,
+                    )
             except Exception as e:
                 logger.error(f"Failed to sync skill {skill_summary.namespace}/{skill_summary.id}: {e}")
         
@@ -663,10 +735,18 @@ class SplitBrainS3Loader:
         skill_dir.mkdir(parents=True, exist_ok=True)
         
         # 1. 下载 SKILL.md (高优先级)
+        skill_key = self._resolve_summary_s3_key(summary.s3_key)
+        logger.info(
+            "Downloading SKILL.md: skill_id=%s namespace=%s bucket=%s prefix=%r index_s3_key=%r resolved_key=%r",
+            skill_id,
+            ns,
+            self.bucket_name,
+            self.prefix or "(empty)",
+            summary.s3_key,
+            skill_key,
+        )
         try:
             async with self.semaphore:
-                logger.debug(f"Downloading SKILL.md for {skill_id}")
-                skill_key = self._resolve_summary_s3_key(summary.s3_key)
                 resp = await asyncio.to_thread(
                     self.s3_client.get_object,
                     Bucket=self.bucket_name,
@@ -680,7 +760,14 @@ class SplitBrainS3Loader:
             logger.debug(f"Saved SKILL.md for {skill_id}")
             
         except Exception as e:
-            logger.error(f"Failed to download SKILL.md for {skill_id}: {e}")
+            logger.error(
+                "Failed to download SKILL.md: skill_id=%s bucket=%s resolved_key=%r error=%s",
+                skill_id,
+                self.bucket_name,
+                skill_key,
+                e,
+            )
+            shutil.rmtree(skill_dir, ignore_errors=True)
             return None
         
         # 2. 下载其他支持文件 (低优先级)
@@ -830,7 +917,8 @@ class SplitBrainS3Loader:
             skill_def = SkillMarkdownAdapter.parse(
                 content,
                 location=f"s3://{self.bucket_name}/{key}",
-                skill_id_fallback=skill_id
+                skill_id_fallback=skill_id,
+                namespace=namespace,
             )
             
             if skill_def:
