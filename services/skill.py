@@ -53,6 +53,34 @@ class SkillService:
         backend_names = sorted(self._backends.namespace_backends.keys())
         logger.info(f"Configured namespace backends: {backend_names}")
 
+    async def replay_pending_delete_journals(self, limit_per_backend: int = 200) -> int:
+        """
+        Replay queued delete-journal entries created when delete succeeded
+        but journal persistence temporarily failed.
+        """
+        total_replayed = 0
+        seen_backends: set[int] = set()
+        for backend in self._backends.list_backends().values():
+            backend_id = id(backend)
+            if backend_id in seen_backends:
+                continue
+            seen_backends.add(backend_id)
+            replay_fn = getattr(backend, "replay_pending_delete_journals", None)
+            if not callable(replay_fn):
+                continue
+            try:
+                result = replay_fn(limit=limit_per_backend)
+                count = await result if inspect.isawaitable(result) else result
+                if isinstance(count, int) and count > 0:
+                    total_replayed += count
+            except Exception as e:
+                logger.warning(
+                    "Failed to replay pending delete journals for backend %s: %s",
+                    type(backend).__name__,
+                    e,
+                )
+        return total_replayed
+
     @classmethod
     def _build_publish_files(cls, skill_dir: Path) -> List[Dict[str, Any]]:
         files: List[Dict[str, Any]] = []
@@ -482,7 +510,7 @@ class SkillService:
 
     async def delete_skill(self, skill_id: str, namespace: str) -> bool:
         """
-        Delete a skill (soft delete).
+        Delete a skill (hard delete, idempotent).
         """
         ns = self._require_namespace(namespace)
         backend = self._backends.backend_for(ns)

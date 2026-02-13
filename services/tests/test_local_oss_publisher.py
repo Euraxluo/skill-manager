@@ -94,6 +94,55 @@ def test_local_oss_publish_from_draft_and_delete(tmp_path: Path):
     assert any(item.endswith("_inline-skill_delete.json") for item in journal_files)
 
 
+def test_local_oss_delete_skill_removes_entire_skill_root(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="full-delete-skill",
+                namespace="local",
+                content=_skill_markdown("Full Delete Skill", "v1.0.0"),
+                files=[{"path": "resources/seed.txt", "content": "seed"}],
+            )
+        )
+    )
+    publish_res = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="full-delete-skill",
+                namespace="local",
+                version="v1.0.0",
+                message="init",
+            )
+        )
+    )
+    assert publish_res.success is True
+
+    # Re-create draft after publish to ensure delete removes draft/latest/versions together.
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="full-delete-skill",
+                namespace="local",
+                content=_skill_markdown("Full Delete Skill", "v1.0.1"),
+                files=[{"path": "resources/draft.txt", "content": "draft-only"}],
+            )
+        )
+    )
+
+    skill_root = tmp_path / "skills/local/full-delete-skill"
+    assert (skill_root / "latest/SKILL.md").exists()
+    assert (skill_root / "versions/v1.0.0/SKILL.md").exists()
+    assert (skill_root / "draft/SKILL.md").exists()
+
+    deleted = asyncio.run(backend.delete_skill("full-delete-skill", "local"))
+    assert deleted is True
+    assert not skill_root.exists()
+    assert asyncio.run(backend.get_skill("full-delete-skill", "local")) is None
+    assert "full-delete-skill" not in [item.id for item in asyncio.run(backend.list_skills("local"))]
+
+
 def test_local_oss_save_draft_rejects_path_only_file_item(tmp_path: Path):
     backend = LocalSkillStorageBackend(root_dir=tmp_path)
 
@@ -199,6 +248,229 @@ def test_local_oss_backend_rejects_empty_namespace_on_direct_calls(tmp_path: Pat
 
     with pytest.raises(ValueError, match="namespace is required"):
         asyncio.run(backend.get_skill("any-skill", None))  # type: ignore[arg-type]
+
+
+def test_read_skill_file_falls_back_to_draft_when_latest_missing(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="draft-only-file",
+                namespace="local",
+                content=_skill_markdown("Draft Only", "v1.0.0"),
+                files=[{"path": "resources/info.txt", "content": "from-draft"}],
+            )
+        )
+    )
+
+    content = asyncio.run(
+        backend.read_skill_file("draft-only-file", "local", "resources/info.txt")
+    )
+    assert content == "from-draft"
+
+
+def test_read_skill_file_prefers_latest_when_latest_exists(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="latest-priority-file",
+                namespace="local",
+                content=_skill_markdown("Latest Priority", "v1.0.0"),
+                files=[{"path": "resources/info.txt", "content": "from-latest"}],
+            )
+        )
+    )
+    publish = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="latest-priority-file",
+                namespace="local",
+                version="v1.0.0",
+                message="init",
+            )
+        )
+    )
+    assert publish.success is True
+
+    # Keep a newer draft around, but default file reads should still resolve to latest.
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="latest-priority-file",
+                namespace="local",
+                content=_skill_markdown("Latest Priority", "v1.0.1"),
+                files=[{"path": "resources/info.txt", "content": "from-draft"}],
+            )
+        )
+    )
+
+    content = asyncio.run(
+        backend.read_skill_file("latest-priority-file", "local", "resources/info.txt")
+    )
+    assert content == "from-latest"
+
+    draft_content = asyncio.run(
+        backend.read_skill_file("latest-priority-file", "local", "resources/info.txt", version="Draft")
+    )
+    assert draft_content == "from-draft"
+
+
+def test_read_skill_file_honors_explicit_version(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="versioned-file",
+                namespace="local",
+                content=_skill_markdown("Versioned File", "v1.0.0"),
+                files=[{"path": "resources/info.txt", "content": "from-v1"}],
+            )
+        )
+    )
+    pub_v1 = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="versioned-file",
+                namespace="local",
+                version="v1.0.0",
+                message="v1",
+            )
+        )
+    )
+    assert pub_v1.success is True
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="versioned-file",
+                namespace="local",
+                content=_skill_markdown("Versioned File", "v2.0.0"),
+                files=[{"path": "resources/info.txt", "content": "from-v2"}],
+            )
+        )
+    )
+    pub_v2 = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="versioned-file",
+                namespace="local",
+                version="v2.0.0",
+                message="v2",
+            )
+        )
+    )
+    assert pub_v2.success is True
+
+    content = asyncio.run(
+        backend.read_skill_file("versioned-file", "local", "resources/info.txt", version="v1.0.0")
+    )
+    assert content == "from-v1"
+
+
+def test_get_skill_version_supports_draft_snapshot(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="draft-version-view",
+                namespace="local",
+                content=_skill_markdown("Draft Version View", "v1.0.0"),
+                files=[{"path": "resources/info.txt", "content": "draft-v1"}],
+            )
+        )
+    )
+    pub = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="draft-version-view",
+                namespace="local",
+                version="v1.0.0",
+                message="init",
+            )
+        )
+    )
+    assert pub.success is True
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="draft-version-view",
+                namespace="local",
+                content=_skill_markdown("Draft Version View", "v1.0.1"),
+                files=[{"path": "resources/info.txt", "content": "draft-v2"}],
+            )
+        )
+    )
+
+    draft_skill = asyncio.run(backend.get_skill_version("draft-version-view", "Draft", "local"))
+    assert draft_skill is not None
+    assert draft_skill.version == "Draft"
+    assert any(file.path == "resources/info.txt" for file in draft_skill.files)
+
+
+def test_get_history_includes_draft_for_draft_only_skill(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="history-draft-only",
+                namespace="local",
+                content=_skill_markdown("History Draft Only", "v1.0.0"),
+            )
+        )
+    )
+
+    history = asyncio.run(backend.get_history("history-draft-only", "local"))
+    assert len(history) == 1
+    assert history[0].version == "Draft"
+    assert history[0].message == "Current working draft"
+    assert history[0].s3_path.endswith("/draft/SKILL.md")
+
+
+def test_get_history_includes_draft_and_published_versions(tmp_path: Path):
+    backend = LocalSkillStorageBackend(root_dir=tmp_path)
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="history-with-published",
+                namespace="local",
+                content=_skill_markdown("History Published", "v1.0.0"),
+            )
+        )
+    )
+    pub = asyncio.run(
+        backend.publish_skill(
+            PublishRequest(
+                id="history-with-published",
+                namespace="local",
+                version="v1.0.0",
+                message="init",
+            )
+        )
+    )
+    assert pub.success is True
+
+    asyncio.run(
+        backend.save_draft(
+            DraftRequest(
+                id="history-with-published",
+                namespace="local",
+                content=_skill_markdown("History Published", "v1.0.1"),
+            )
+        )
+    )
+
+    history = asyncio.run(backend.get_history("history-with-published", "local"))
+    versions = [item.version for item in history]
+    assert "Draft" in versions
+    assert "v1.0.0" in versions
 
 
 @pytest.mark.asyncio

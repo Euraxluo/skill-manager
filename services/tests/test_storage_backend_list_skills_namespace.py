@@ -69,3 +69,63 @@ async def test_list_skills_does_not_leak_prefix_overlapping_namespace():
 
     team_items = await backend.list_skills("team")
     assert [(item.namespace, item.id) for item in team_items] == [("team", "s-team")]
+
+
+class _FailDeleteJournalStore(_PrefixStore):
+    def __init__(self):
+        super().__init__()
+        self.fail_delete_journal_put = True
+
+    async def put_json(self, key: str, data: dict) -> None:
+        if self.fail_delete_journal_put and key.startswith("system/journal/") and key.endswith("_delete.json"):
+            raise RuntimeError("simulated journal write failure")
+        await super().put_json(key, data)
+
+
+@pytest.mark.asyncio
+async def test_delete_skill_succeeds_and_queues_pending_when_delete_journal_write_fails():
+    store = _FailDeleteJournalStore()
+    backend = OssLikeSkillStorageBackend(store)
+
+    await store.put_text("skills/team/demo/latest/SKILL.md", _skill_md("Demo"))
+    await store.put_text("skills/team/demo/draft/SKILL.md", _skill_md("Demo Draft"))
+
+    ok = await backend.delete_skill("demo", "team")
+    assert ok is True
+
+    # Skill root must be gone even when journal write fails.
+    assert await store.list_objects("skills/team/demo") == []
+
+    pending = await store.list_objects("system/pending_delete_journal/")
+    assert pending
+    pending_payload = json.loads(await store.read_text(pending[0]))
+    assert pending_payload["skill_id"] == "demo"
+    assert pending_payload["namespace"] == "team"
+
+
+@pytest.mark.asyncio
+async def test_replay_pending_delete_journals_writes_delete_journal_and_clears_pending():
+    store = _FailDeleteJournalStore()
+    backend = OssLikeSkillStorageBackend(store)
+
+    await store.put_json(
+        "system/pending_delete_journal/20260213000000000000_test_team_demo/entry.json",
+        {
+            "skill_id": "demo",
+            "namespace": "team",
+            "deleted_at": "2026-02-13T00:00:00+00:00",
+            "reason": "simulated",
+            "attempts": 0,
+            "last_retry_at": None,
+            "last_error": "simulated",
+        },
+    )
+    store.fail_delete_journal_put = False
+
+    replayed = await backend.replay_pending_delete_journals()
+    assert replayed == 1
+
+    pending = await store.list_objects("system/pending_delete_journal/")
+    assert pending == []
+    journals = await store.list_objects("system/journal/")
+    assert any(key.endswith("_demo_delete.json") for key in journals)

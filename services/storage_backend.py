@@ -119,6 +119,15 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
     def _skill_root(self, namespace: str, skill_id: str) -> str:
         return f"skills/{namespace}/{skill_id}"
 
+    @staticmethod
+    def _pending_delete_journal_key(ts: datetime, namespace: str, skill_id: str) -> str:
+        ts_part = ts.strftime("%Y%m%d%H%M%S%f")
+        rand = uuid.uuid4().hex[:8]
+        safe_ns = str(namespace).replace("/", "_").replace("\\", "_")
+        safe_skill_id = str(skill_id).replace("/", "_").replace("\\", "_")
+        # Keep one json file per unique directory so we can remove it via delete_prefix.
+        return f"system/pending_delete_journal/{ts_part}_{rand}_{safe_ns}_{safe_skill_id}/entry.json"
+
     def _draft_lock_for(self, namespace: str, skill_id: str) -> asyncio.Lock:
         loop_id = id(asyncio.get_running_loop())
         key = (loop_id, namespace, skill_id)
@@ -187,6 +196,89 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
             rel = src_key[len(src_base):]
             await self.store.copy_object(src_key, f"{dest_base}{rel}")
 
+    async def _write_delete_journal(self, skill_id: str, namespace: str, ts: datetime) -> str:
+        entry = JournalEntry(
+            action=JournalAction.DELETE,
+            skill_id=skill_id,
+            namespace=namespace,
+            timestamp=ts,
+            payload={"__deleted": True},
+        )
+        journal_key = self._journal_key(ts, skill_id, "delete")
+        await self.store.put_json(journal_key, entry.model_dump(mode="json", by_alias=True))
+        return journal_key
+
+    async def _enqueue_pending_delete_journal(
+        self,
+        skill_id: str,
+        namespace: str,
+        ts: datetime,
+        reason: str,
+    ) -> str:
+        pending_key = self._pending_delete_journal_key(ts, namespace, skill_id)
+        await self.store.put_json(
+            pending_key,
+            {
+                "skill_id": skill_id,
+                "namespace": namespace,
+                "deleted_at": ts.isoformat(),
+                "reason": reason,
+                "attempts": 0,
+                "last_retry_at": None,
+                "last_error": reason,
+            },
+        )
+        return pending_key
+
+    async def replay_pending_delete_journals(self, limit: int = 200) -> int:
+        pending_prefix = "system/pending_delete_journal/"
+        keys = await self.store.list_objects(pending_prefix)
+        pending_keys = [k for k in keys if k.endswith(".json")]
+        if limit > 0:
+            pending_keys = pending_keys[:limit]
+
+        replayed = 0
+        for key in pending_keys:
+            payload: Dict[str, Any] = {}
+            try:
+                payload = json.loads(await self.store.read_text(key))
+                skill_id = str(payload.get("skill_id") or "").strip()
+                namespace = self._safe_namespace(payload.get("namespace"))
+                if not skill_id:
+                    raise ValueError("pending delete journal missing skill_id")
+
+                ts_raw = payload.get("deleted_at")
+                ts = datetime.now(timezone.utc)
+                if isinstance(ts_raw, str) and ts_raw:
+                    try:
+                        ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                        if ts.tzinfo is None:
+                            ts = ts.replace(tzinfo=timezone.utc)
+                    except Exception:
+                        pass
+
+                await self._write_delete_journal(skill_id, namespace, ts)
+                pending_dir = key.rsplit("/", 1)[0]
+                await self.store.delete_prefix(pending_dir)
+                replayed += 1
+            except Exception as e:
+                logger.warning("Failed to replay pending delete journal %s: %s", key, e)
+                try:
+                    attempts = int(payload.get("attempts", 0)) + 1
+                except Exception:
+                    attempts = 1
+                pending_payload = {
+                    **payload,
+                    "attempts": attempts,
+                    "last_retry_at": datetime.now(timezone.utc).isoformat(),
+                    "last_error": str(e),
+                }
+                try:
+                    await self.store.put_json(key, pending_payload)
+                except Exception as persist_error:
+                    logger.warning("Failed to update pending delete journal %s: %s", key, persist_error)
+        return replayed
+
     async def _replace_prefix_transactional(
         self,
         target_prefix: str,
@@ -239,6 +331,12 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
 
     async def get_skill_version(self, skill_id: str, version: str, namespace: str) -> Optional[SkillDefinition]:
         ns = self._safe_namespace(namespace)
+        if str(version).strip().lower() == "draft":
+            prefix = f"{self._skill_root(ns, skill_id)}/draft"
+            skill = await self._load_skill_from_prefix(skill_id, ns, prefix)
+            if skill is not None:
+                skill.version = "Draft"
+            return skill
         prefix = f"{self._skill_root(ns, skill_id)}/versions/{version}"
         return await self._load_skill_from_prefix(skill_id, ns, prefix)
 
@@ -561,18 +659,38 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
     async def delete_skill(self, skill_id: str, namespace: str) -> bool:
         ns = self._safe_namespace(namespace)
         ts = datetime.now(timezone.utc)
-        latest_prefix = f"{self._skill_root(ns, skill_id)}/latest"
+        skill_prefix = self._skill_root(ns, skill_id)
         try:
-            await self.store.delete_prefix(latest_prefix)
-            entry = JournalEntry(
-                action=JournalAction.DELETE,
-                skill_id=skill_id,
-                namespace=ns,
-                timestamp=ts,
-                payload={"__deleted": True},
-            )
-            journal_key = self._journal_key(ts, skill_id, "delete")
-            await self.store.put_json(journal_key, entry.model_dump(mode="json", by_alias=True))
+            await self.store.delete_prefix(skill_prefix)
+            try:
+                await self._write_delete_journal(skill_id, ns, ts)
+            except Exception as journal_error:
+                logger.error(
+                    "Delete succeeded but journal write failed for %s@%s: %s",
+                    ns,
+                    skill_id,
+                    journal_error,
+                )
+                try:
+                    pending_key = await self._enqueue_pending_delete_journal(
+                        skill_id=skill_id,
+                        namespace=ns,
+                        ts=ts,
+                        reason=str(journal_error),
+                    )
+                    logger.warning(
+                        "Queued pending delete journal for %s@%s at %s",
+                        ns,
+                        skill_id,
+                        pending_key,
+                    )
+                except Exception as enqueue_error:
+                    logger.error(
+                        "Failed to queue pending delete journal for %s@%s: %s",
+                        ns,
+                        skill_id,
+                        enqueue_error,
+                    )
             return True
         except Exception as e:
             logger.error(f"Delete failed for {skill_id}: {e}")
@@ -580,7 +698,8 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
 
     async def get_history(self, skill_id: str, namespace: str) -> List[VersionRecord]:
         ns = self._safe_namespace(namespace)
-        history_prefix = f"{self._skill_root(ns, skill_id)}/history"
+        skill_root = self._skill_root(ns, skill_id)
+        history_prefix = f"{skill_root}/history"
         keys = await self.store.list_objects(history_prefix)
         records: List[VersionRecord] = []
         for key in keys:
@@ -591,6 +710,36 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
                 records.append(VersionRecord(**json.loads(payload)))
             except Exception as e:
                 logger.warning(f"Invalid history record {key}: {e}")
+
+        # Include current draft in history so cross-tab/page clients can render it
+        # even when there are no published versions yet.
+        draft_prefix = f"{skill_root}/draft"
+        draft_skill_key = f"{draft_prefix}/SKILL.md"
+        if await self.store.exists(draft_skill_key):
+            draft_published_at = datetime.now(timezone.utc)
+            draft_meta_key = f"{draft_prefix}/meta.json"
+            if await self.store.exists(draft_meta_key):
+                try:
+                    draft_meta = json.loads(await self.store.read_text(draft_meta_key))
+                    raw_updated = draft_meta.get("updated_at")
+                    if isinstance(raw_updated, str) and raw_updated:
+                        parsed = datetime.fromisoformat(raw_updated.replace("Z", "+00:00"))
+                        if parsed.tzinfo is None:
+                            parsed = parsed.replace(tzinfo=timezone.utc)
+                        draft_published_at = parsed
+                except Exception:
+                    pass
+
+            records = [r for r in records if str(r.version).strip().lower() != "draft"]
+            records.append(
+                VersionRecord(
+                    version="Draft",
+                    published_at=draft_published_at,
+                    message="Current working draft",
+                    author=None,
+                    s3_path=draft_skill_key,
+                )
+            )
         records.sort(key=lambda item: item.published_at, reverse=True)
         return records
 
@@ -629,13 +778,27 @@ class OssLikeSkillStorageBackend(SkillStorageBackend):
         except ValueError:
             return None
         if version:
-            prefix = f"{self._skill_root(ns, skill_id)}/versions/{version}"
-        else:
-            prefix = f"{self._skill_root(ns, skill_id)}/latest"
-        key = f"{prefix}/{rel}"
-        if not await self.store.exists(key):
-            return None
-        return await self._try_read_file(key)
+            if str(version).strip().lower() == "draft":
+                prefix = f"{self._skill_root(ns, skill_id)}/draft"
+            else:
+                prefix = f"{self._skill_root(ns, skill_id)}/versions/{version}"
+            key = f"{prefix}/{rel}"
+            if not await self.store.exists(key):
+                return None
+            return await self._try_read_file(key)
+
+        # Default read path: latest. Only when latest does not exist at all,
+        # fallback to draft for draft-only skills.
+        skill_root = self._skill_root(ns, skill_id)
+        latest_prefix = f"{skill_root}/latest"
+        latest_key = f"{latest_prefix}/{rel}"
+        if await self.store.exists(latest_key):
+            return await self._try_read_file(latest_key)
+        if not await self.store.exists(f"{latest_prefix}/SKILL.md"):
+            draft_key = f"{skill_root}/draft/{rel}"
+            if await self.store.exists(draft_key):
+                return await self._try_read_file(draft_key)
+        return None
 
     async def _load_skill_from_prefix(self, skill_id: str, namespace: str, prefix: str) -> Optional[SkillDefinition]:
         skill_key = f"{prefix}/SKILL.md"
@@ -789,6 +952,12 @@ class S3SkillStorageBackend(SkillStorageBackend):
         if not delegate:
             return False
         return await delegate.delete_skill(skill_id, namespace)
+
+    async def replay_pending_delete_journals(self, limit: int = 200) -> int:
+        delegate = self._delegate()
+        if not delegate:
+            return 0
+        return await delegate.replay_pending_delete_journals(limit=limit)
 
     async def get_history(self, skill_id: str, namespace: str) -> List[VersionRecord]:
         delegate = self._delegate()

@@ -97,9 +97,14 @@ async def list_skills(
 
 def _validate_skill_id_format(skill_id: str) -> tuple[bool, str]:
     """校验 skill_id 格式：单一路径段，仅允许字母、数字、连字符、下划线。返回 (valid, message)。"""
-    sid = (skill_id or "").strip()
-    if not sid:
+    raw = str(skill_id or "")
+    if not raw:
         return False, "Skill ID 不能为空"
+    if raw != raw.strip():
+        return False, "Skill ID 不能包含首尾空格"
+    sid = raw
+    if any(ch.isspace() for ch in sid):
+        return False, "Skill ID 不能包含空白字符"
     if sid in (".", "..") or "/" in sid or "\\" in sid:
         return False, "Skill ID 不能包含 / 或 \\"
     if not all(c.isalnum() or c in "-_" for c in sid):
@@ -120,10 +125,11 @@ async def validate_skill_id(
     """
     valid, msg = _validate_skill_id_format(skill_id)
     if not valid:
-        return {"valid": False, "available": False, "message": msg}
+        raise HTTPException(status_code=422, detail=msg)
+    sid = skill_id.strip()
     service = get_skill_service()
     try:
-        existing = await service.get_skill(skill_id, namespace)
+        existing = await service.get_skill(sid, namespace)
         if existing is not None:
             return {"valid": True, "available": False, "message": "该 Skill ID 已被使用"}
         return {"valid": True, "available": True, "message": ""}
@@ -210,7 +216,7 @@ async def publish_skill(request: PublishRequest):
 @router.delete("/{skill_id}")
 async def delete_skill(skill_id: str, namespace: str = Query(..., min_length=1, pattern=NAMESPACE_PATTERN)):
     """
-    Soft delete a skill
+    Delete a skill (idempotent).
     """
     service = get_skill_service()
     try:
@@ -219,7 +225,7 @@ async def delete_skill(skill_id: str, namespace: str = Query(..., min_length=1, 
         raise HTTPException(status_code=422, detail=str(e))
     
     if not success:
-        raise HTTPException(500, "Failed to delete skill (or skill not found)")
+        raise HTTPException(500, "Failed to delete skill")
         
     return {"message": "Skill deleted", "id": skill_id}
 

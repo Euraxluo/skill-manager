@@ -97,6 +97,9 @@ async def lifespan(app: FastAPI):
             bootstrap_results = await skill_service.bootstrap_filesystem_backends(LoaderRegistry)
             if bootstrap_results:
                 logger.info(f"Filesystem backend bootstrap results: {bootstrap_results}")
+            replayed_delete_journals = await skill_service.replay_pending_delete_journals()
+            if replayed_delete_journals:
+                logger.info("Replayed %d pending delete journals", replayed_delete_journals)
             
             # C. Publisher is backend-driven now (resolved from LoaderRegistry at call-time)
             # Keep manager publisher empty to avoid dual code paths.

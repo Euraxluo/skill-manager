@@ -64,6 +64,16 @@ class DummyDefaultBackend(SkillStorageBackend):
         return None
 
 
+class ReplayAwareBackend(DummyDefaultBackend):
+    def __init__(self, replay_count: int):
+        super().__init__()
+        self.replay_count = replay_count
+
+    async def replay_pending_delete_journals(self, limit: int = 200) -> int:
+        self.calls.append(f"replay_pending_delete_journals:{limit}")
+        return self.replay_count
+
+
 def _skill_markdown(name: str, version: str = "v1.0.0") -> str:
     return f"""---
 name: {name}
@@ -174,6 +184,24 @@ def test_skill_service_rejects_unregistered_namespace():
                 )
             )
         )
+
+
+def test_skill_service_replays_pending_delete_journals_once_per_unique_backend():
+    service = SkillService()
+    default_backend = ReplayAwareBackend(replay_count=2)
+    local_backend = ReplayAwareBackend(replay_count=3)
+    service._backends = NamespaceBackendRouter(
+        default_backend=default_backend,
+        namespace_backends={
+            "default": default_backend,  # Same object as default_backend, should not be replayed twice.
+            "local": local_backend,
+        },
+    )
+
+    replayed = asyncio.run(service.replay_pending_delete_journals(limit_per_backend=50))
+    assert replayed == 5
+    assert default_backend.calls.count("replay_pending_delete_journals:50") == 1
+    assert local_backend.calls.count("replay_pending_delete_journals:50") == 1
 
 
 def test_configure_backends_from_registry_builds_multiple_namespaces():

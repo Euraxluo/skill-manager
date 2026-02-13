@@ -163,6 +163,19 @@ class ApiClient {
   }
 
   /**
+   * 获取技能指定版本详情（支持 Draft）。
+   */
+  async getSkillVersion(
+    id: string,
+    version: string,
+    namespace: string = 'default'
+  ): Promise<SkillDefinition> {
+    const path = `/v1/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}?namespace=${encodeURIComponent(namespace)}`;
+    const raw = await this.request<SkillDefinition & { latest_version?: string }>('GET', path);
+    return this.normalizeSkillFromBackend(raw);
+  }
+
+  /**
    * 校验 Skill ID 格式及是否已被占用（新建技能前调用）
    */
   async validateSkillId(

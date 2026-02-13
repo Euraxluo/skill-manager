@@ -70,6 +70,18 @@ async def test_namespace_required_for_skill_endpoints(api_test_app):
     assert r_file.status_code == 422
 
 
+async def test_delete_skill_is_idempotent_for_missing_skill(api_test_app):
+    transport = httpx.ASGITransport(app=api_test_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver", timeout=30.0) as client:
+        first = await client.delete("/v1/skills/not-exists", params={"namespace": "test"})
+        second = await client.delete("/v1/skills/not-exists", params={"namespace": "test"})
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["id"] == "not-exists"
+    assert second.json()["id"] == "not-exists"
+
+
 async def test_namespace_required_for_write_endpoints(api_test_app):
     transport = httpx.ASGITransport(app=api_test_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver", timeout=30.0) as client:
@@ -267,3 +279,55 @@ async def test_publish_preserves_service_http_exception_status(api_test_app, mon
 
     assert response.status_code == 404
     assert response.json()["detail"] == "missing-skill"
+
+
+async def test_validate_skill_id_rejects_trailing_whitespace_without_availability_lookup(
+    api_test_app,
+    monkeypatch,
+):
+    called = {"lookup": False}
+
+    class FakeService:
+        async def get_skill(self, skill_id, namespace):
+            called["lookup"] = True
+            return None
+
+    monkeypatch.setattr("services.router.get_skill_service", lambda: FakeService())
+
+    transport = httpx.ASGITransport(app=api_test_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver", timeout=30.0) as client:
+        response = await client.get(
+            "/v1/skills/validate-id",
+            params={"skill_id": "demo ", "namespace": "default"},
+        )
+
+    assert response.status_code == 422
+    payload = response.json()
+    assert "空格" in payload["detail"]
+    assert called["lookup"] is False
+
+
+async def test_validate_skill_id_checks_availability_with_normalized_value(api_test_app, monkeypatch):
+    captured = {"skill_id": None, "namespace": None}
+
+    class FakeService:
+        async def get_skill(self, skill_id, namespace):
+            captured["skill_id"] = skill_id
+            captured["namespace"] = namespace
+            return None
+
+    monkeypatch.setattr("services.router.get_skill_service", lambda: FakeService())
+
+    transport = httpx.ASGITransport(app=api_test_app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver", timeout=30.0) as client:
+        response = await client.get(
+            "/v1/skills/validate-id",
+            params={"skill_id": "demo", "namespace": "default"},
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["valid"] is True
+    assert payload["available"] is True
+    assert captured["skill_id"] == "demo"
+    assert captured["namespace"] == "default"

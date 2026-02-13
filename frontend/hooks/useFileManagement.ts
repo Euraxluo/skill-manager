@@ -146,6 +146,7 @@ export const useFileManagement = (
     skill: SkillDefinition | null,
     skillId: string | undefined,
     namespace: string,
+    fileReadVersion: string | undefined,
     setYamlContent: (content: string) => void,
     setMdContent: (content: string) => void
 ) => {
@@ -216,7 +217,7 @@ export const useFileManagement = (
         let cancelled = false;
         (async () => {
             try {
-                const content = await api.getSkillFileContent(skillId, activeFile, namespace);
+                const content = await api.getSkillFileContent(skillId, activeFile, namespace, fileReadVersion);
                 if (!cancelled) {
                     setFileContents((prev) => {
                         if (prev[activeFile] !== undefined) return prev;
@@ -237,7 +238,7 @@ export const useFileManagement = (
         return () => {
             cancelled = true;
         };
-    }, [activeFile, fileContents, skillId, namespace]);
+    }, [activeFile, fileContents, skillId, namespace, fileReadVersion]);
 
     // Register or update a file
     const registerFile = (file: SkillFile) => {

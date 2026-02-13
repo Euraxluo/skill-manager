@@ -24,9 +24,11 @@ export const EditorHeader = ({
 }: EditorHeaderProps) => {
     const navigate = useNavigate();
     const scope = skill.namespace || skill.author || 'local';
+    const displayVersion = isDraft ? 'Draft' : skill.version;
     const formatVersion = (version?: string) => {
         const raw = (version || '').trim();
         if (!raw) return 'v1.0.0';
+        if (raw.toLowerCase() === 'draft') return 'Draft';
         return /^v/i.test(raw) ? raw : `v${raw}`;
     };
 
@@ -40,9 +42,9 @@ export const EditorHeader = ({
                     <ArrowLeft className="w-4 h-4" />
                 </button>
                 <div className="flex flex-col leading-tight min-w-0">
-                    <span className="font-mono text-[10px] sm:text-xs text-text-muted">
-                        {scope} / {formatVersion(skill.version)}
-                        {isDraft && <Badge variant="warning" className="ml-1.5 text-[9px]">UNSAVED DRAFT</Badge>}
+                        <span className="font-mono text-[10px] sm:text-xs text-text-muted">
+                        {scope} / {formatVersion(displayVersion)}
+                        {isDraft && <Badge variant="warning" className="ml-1.5 text-[9px]">DRAFT</Badge>}
                     </span>
                     <span className="font-mono text-[10px] sm:text-xs font-semibold text-white break-words line-clamp-2">{skill.name}</span>
                 </div>

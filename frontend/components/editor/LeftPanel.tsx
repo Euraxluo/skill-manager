@@ -22,6 +22,7 @@ interface LeftPanelProps {
     handleCreateCustomFile: () => void;
     setShowNewFileForm: (show: boolean) => void;
     onSwitchVersion?: (version: string) => void;
+    onViewVersion?: (version: string) => void;
     pendingChangeMap?: Record<string, PendingChangeSummary>;
     /** 当前 latest 指向的版本号（与 history[].version 匹配时显示 Latest 标签） */
     latestVersion?: string;
@@ -44,6 +45,7 @@ export const LeftPanel = ({
     handleCreateCustomFile,
     setShowNewFileForm,
     onSwitchVersion,
+    onViewVersion,
     pendingChangeMap,
     latestVersion,
 }: LeftPanelProps) => {
@@ -184,8 +186,17 @@ export const LeftPanel = ({
                                         </span>
                                     </div>
                                     <p className="text-xs text-text mb-2">{changelog}</p>
-                                    {onSwitchVersion && String(item.version ?? '').toLowerCase() !== 'draft' && (
-                                        <div className="flex justify-end">
+                                    <div className="flex justify-end gap-3">
+                                        {onViewVersion && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onViewVersion(String(item.version))}
+                                                className="text-[10px] text-text-muted hover:text-white hover:underline"
+                                            >
+                                                View
+                                            </button>
+                                        )}
+                                        {onSwitchVersion && !isLatest && String(item.version ?? '').toLowerCase() !== 'draft' && (
                                             <button
                                                 type="button"
                                                 onClick={() => onSwitchVersion(String(item.version))}
@@ -193,8 +204,8 @@ export const LeftPanel = ({
                                             >
                                                 Switch
                                             </button>
-                                        </div>
-                                    )}
+                                        )}
+                                    </div>
                                 </div>
                             );
                         })}

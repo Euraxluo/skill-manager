@@ -68,14 +68,17 @@ export const SkillEditor = () => {
         yamlContent,
         mdContent,
         history,
+        latestVersion,
         isNew,
         isDraft,
+        fileReadVersion,
         setYamlContent,
         setMdContent,
         updateMetadataField,
         saveSkill,
         publishSkill,
         switchVersion,
+        viewVersion,
     } = useSkillData();
 
     // 2. File Management Hook
@@ -108,6 +111,7 @@ export const SkillEditor = () => {
         skill,
         id,
         namespace,
+        fileReadVersion,
         setYamlContent,
         setMdContent
     );
@@ -233,6 +237,11 @@ export const SkillEditor = () => {
         return detectFileCategory(activeFile, fileContents[activeFile]);
     }, [activeFile, fileContents, detectFileCategory, files]);
 
+    const latestVersionFallback = useMemo(() => {
+        const firstPublished = history.find((item) => String(item.version || '').trim().toLowerCase() !== 'draft');
+        return firstPublished?.version || skill?.version || 'latest';
+    }, [history, skill?.version]);
+
     // Auto-switch to editor tab if preview is not available for current file category (e.g. binary)
     // Actually, user wants preview for most things, but 'binary' might still be an issue.
     // For now, let's allow staying on preview tab, as we have fallback logic there too.
@@ -323,8 +332,9 @@ export const SkillEditor = () => {
                     handleCreateCustomFile={handleCreateCustomFile}
                     setShowNewFileForm={setShowNewFileForm}
                     onSwitchVersion={switchVersion}
+                    onViewVersion={viewVersion}
                     pendingChangeMap={createSkillChat.pendingChangeMap}
-                    latestVersion={(skill as { latest_version?: string })?.latest_version ?? skill?.version}
+                    latestVersion={latestVersion ?? (skill as { latest_version?: string })?.latest_version ?? latestVersionFallback}
                 />
                 )}
 
