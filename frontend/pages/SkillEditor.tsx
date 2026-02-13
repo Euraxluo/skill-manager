@@ -22,7 +22,7 @@
  * ============================================================================
  */
 
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EditorTab } from '../types';
 
@@ -133,7 +133,7 @@ export const SkillEditor = () => {
         handleToolToggle
     } = useToolManagement(
         yamlContent,
-        updateMetadataField
+        updateMetadataField as (field: string, value: any) => void
     );
 
     // 4. Quality Check Hook
@@ -389,7 +389,7 @@ export const SkillEditor = () => {
                             qualityChecks={qualityChecks}
                             qualityScore={qualityScore}
                             resourceStats={resourceStats}
-                            updateMetadataField={updateMetadataField}
+                            updateMetadataField={updateMetadataField as (field: string, value: any) => void}
                             onPreviewPendingChange={handlePreviewPendingChange}
                         />
                     )}
