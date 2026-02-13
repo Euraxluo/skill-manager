@@ -1,9 +1,29 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { SkillDefinition } from '../types';
 import { cn } from '../lib/utils';
 import { Search, Plus, Terminal, Filter, X } from 'lucide-react';
+
+/** 与后端一致的 Skill ID 格式校验，仅前端字符串规则 */
+function validateSkillIdFormat(id: string): { valid: boolean; message: string } {
+  const sid = (id || '').trim();
+  if (!sid) return { valid: false, message: '请输入 Skill ID' };
+  if (sid === '.' || sid === '..' || sid.includes('/') || sid.includes('\\')) {
+    return { valid: false, message: 'Skill ID 不能包含 / 或 \\' };
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(sid)) {
+    return { valid: false, message: 'Skill ID 仅允许字母、数字、连字符(-)、下划线(_)' };
+  }
+  if (sid.length > 128) return { valid: false, message: 'Skill ID 长度不能超过 128' };
+  return { valid: true, message: '' };
+}
+
+type ValidationStatus = 'checking' | 'valid' | 'invalid';
+interface ValidationEntry {
+  status: ValidationStatus;
+  message?: string;
+}
 
 export const SkillList = () => {
   const navigate = useNavigate();
@@ -84,43 +104,70 @@ export const SkillList = () => {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newSkillId, setNewSkillId] = useState('');
-  const [validateResult, setValidateResult] = useState<{ valid: boolean; available: boolean; message: string } | null>(null);
-  const [isValidating, setIsValidating] = useState(false);
+  /** id -> 异步校验结果，用于避免卡阈值并始终渲染当前输入对应的结果 */
+  const [validationMap, setValidationMap] = useState<Record<string, ValidationEntry>>({});
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleCreateNew = () => {
+  const handleCreateNew = useCallback(() => {
     setNewSkillId('');
-    setValidateResult(null);
+    setValidationMap({});
     setShowCreateModal(true);
-  };
+  }, []);
 
-  const handleValidateId = async () => {
+  // 2s 无输入后请求后端校验，结果写入 validationMap
+  useEffect(() => {
+    if (!showCreateModal) return;
     const id = newSkillId.trim();
-    if (!id) {
-      setValidateResult({ valid: false, available: false, message: '请输入 Skill ID' });
+    if (!id) return;
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      debounceRef.current = null;
+      setValidationMap((m) => ({ ...m, [id]: { status: 'checking' } }));
+      try {
+        const res = await api.validateSkillId(id, namespace);
+        setValidationMap((m) => ({
+          ...m,
+          [id]:
+            res.valid && res.available
+              ? { status: 'valid', message: '' }
+              : { status: 'invalid', message: res.message || '该 ID 不可用' },
+        }));
+      } catch (e) {
+        setValidationMap((m) => ({
+          ...m,
+          [id]: { status: 'invalid', message: e instanceof Error ? e.message : '校验请求失败' },
+        }));
+      }
+    }, 2000);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [showCreateModal, newSkillId, namespace]);
+
+  const handleConfirmCreate = async () => {
+    const id = newSkillId.trim();
+    const formatCheck = validateSkillIdFormat(id);
+    if (!formatCheck.valid) {
+      setValidationMap((m) => ({ ...m, [id]: { status: 'invalid', message: formatCheck.message } }));
       return;
     }
-    setIsValidating(true);
-    setValidateResult(null);
     try {
       const res = await api.validateSkillId(id, namespace);
-      setValidateResult(res);
+      if (!res.valid || !res.available) {
+        setValidationMap((m) => ({ ...m, [id]: { status: 'invalid', message: res.message || '该 ID 不可用' } }));
+        return;
+      }
     } catch (e) {
-      setValidateResult({
-        valid: false,
-        available: false,
-        message: e instanceof Error ? e.message : '校验请求失败',
-      });
-    } finally {
-      setIsValidating(false);
+      setValidationMap((m) => ({
+        ...m,
+        [id]: { status: 'invalid', message: e instanceof Error ? e.message : '校验请求失败' },
+      }));
+      return;
     }
-  };
-
-  const handleConfirmCreate = () => {
-    const id = newSkillId.trim();
-    if (!id || !validateResult?.valid || !validateResult?.available) return;
     setShowCreateModal(false);
     setNewSkillId('');
-    setValidateResult(null);
+    setValidationMap({});
     navigate(`/skill/${encodeURIComponent(id)}/edit?new=true&namespace=${encodeURIComponent(namespace)}`);
   };
 
@@ -151,17 +198,17 @@ export const SkillList = () => {
   return (
     <div className="flex flex-col h-full bg-background text-text">
       {/* Header */}
-      <header className="px-8 py-8 border-b border-border/40 bg-[#0F1117]">
+      <header className="px-4 sm:px-6 md:px-8 py-4 sm:py-6 md:py-8 border-b border-border/40 bg-[#0F1117]">
         <div className="max-w-7xl mx-auto w-full">
-          <div className="flex items-center justify-between mb-6">
-            <h1 className="text-2xl font-mono font-medium text-white tracking-tight">SKILLS INDEX</h1>
-            <div className="flex items-center gap-3">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6">
+            <h1 className="text-xl sm:text-2xl font-mono font-medium text-white tracking-tight">SKILLS INDEX</h1>
+            <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
               <label className="flex items-center gap-2 text-xs font-mono uppercase text-text-muted">
                 NS
                 <select
                   value={namespace}
                   onChange={(e) => handleNamespaceChange(e.target.value)}
-                  className="bg-surface border border-border rounded px-2 py-1 text-xs normal-case text-text"
+                  className="bg-surface border border-border rounded px-2 py-1.5 text-xs normal-case text-text min-w-0"
                 >
                   {namespaces.map((ns) => (
                     <option key={ns} value={ns}>
@@ -172,16 +219,16 @@ export const SkillList = () => {
               </label>
               <button
                 onClick={handleCreateNew}
-                className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-primary-hover transition-colors shadow-sm"
+                className="flex items-center gap-2 bg-primary text-white px-3 py-2 sm:px-4 rounded-md text-sm font-medium hover:bg-primary-hover transition-colors shadow-sm whitespace-nowrap"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 flex-shrink-0" />
                 New Skill
               </button>
             </div>
           </div>
 
           <div className="flex flex-col gap-4">
-            <div className="relative group w-full max-w-2xl">
+            <div className="relative group w-full max-w-2xl min-w-0">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Search className="h-5 w-5 text-text-muted group-focus-within:text-primary transition-colors" />
               </div>
@@ -225,8 +272,8 @@ export const SkillList = () => {
       </header>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto px-8 py-6">
-        <div className="max-w-7xl mx-auto w-full">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 min-w-0">
+        <div className="max-w-7xl mx-auto w-full min-w-0">
           {loading ? (
             <div className="space-y-4">
               {[1, 2, 3].map(i => (
@@ -234,15 +281,16 @@ export const SkillList = () => {
               ))}
             </div>
           ) : loadError ? (
-            <div className="text-center py-20 text-amber-500">
-              <Terminal className="w-12 h-12 mx-auto mb-4 opacity-80" />
-              <p className="font-medium">加载失败</p>
-              <p className="text-sm text-text-muted mt-2">{loadError}</p>
+            <div className="text-center py-12 sm:py-20 text-amber-500 px-2">
+              <Terminal className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-4 opacity-80" />
+              <p className="font-medium text-sm sm:text-base">加载失败</p>
+              <p className="text-xs sm:text-sm text-text-muted mt-2">{loadError}</p>
               <p className="text-xs text-text-muted mt-2">请确认后端已启动 (e.g. uv run python main.py)，且端口 8000 可访问</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-1">
-              <div className="grid grid-cols-12 px-4 py-2 text-xs font-mono text-text-muted uppercase tracking-wider mb-2">
+              {/* Table header: hidden on small, 12-col on md+ */}
+              <div className="hidden md:grid grid-cols-12 px-4 py-2 text-xs font-mono text-text-muted uppercase tracking-wider mb-2">
                 <div className="col-span-4">Skill & Description</div>
                 <div className="col-span-4">When To Use</div>
                 <div className="col-span-3">Tools Used</div>
@@ -256,47 +304,48 @@ export const SkillList = () => {
                     const ns = skill.namespace || 'default';
                     navigate(`/skill/${skill.id}/edit?namespace=${encodeURIComponent(ns)}`);
                   }}
-                  className="group grid grid-cols-12 items-start px-4 py-4 rounded-lg border border-transparent hover:bg-surface hover:border-border cursor-pointer transition-all gap-4"
+                  className="group grid grid-cols-1 md:grid-cols-12 items-start px-3 sm:px-4 py-3 sm:py-4 rounded-lg border border-transparent hover:bg-surface hover:border-border cursor-pointer transition-all gap-3 md:gap-4"
                 >
-                  <div className="col-span-4">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-text group-hover:text-primary transition-colors text-base">{skill.name}</span>
+                  <div className="md:col-span-4 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-semibold text-text group-hover:text-primary transition-colors text-sm sm:text-base break-words">{skill.name}</span>
                       {String(skill.version || '').trim().toLowerCase() === 'draft' && (
-                        <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-500 text-[10px] font-mono border border-yellow-500/20">DRAFT</span>
+                        <span className="px-1.5 py-0.5 rounded bg-yellow-500/10 text-yellow-500 text-[10px] font-mono border border-yellow-500/20 flex-shrink-0">DRAFT</span>
                       )}
+                      <span className="md:hidden ml-auto font-mono text-xs text-text-muted bg-surface px-2 py-0.5 rounded">{formatVersion(skill.version)}</span>
                     </div>
-                    <div className="text-sm text-text-muted mt-1 leading-relaxed line-clamp-2">{skill.description || 'No description'}</div>
-                    <div className="mt-2 flex gap-2">
+                    <div className="text-xs sm:text-sm text-text-muted mt-1 leading-relaxed line-clamp-2">{skill.description || 'No description'}</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {(skill.tags || []).map(t => <span key={t} className="text-xs px-2 py-0.5 bg-white/5 rounded-md text-text-muted">{t}</span>)}
                     </div>
                   </div>
 
-                  <div className="col-span-4">
-                    <div className="text-xs text-text-muted leading-relaxed italic bg-black/20 p-2 rounded border border-white/5">
+                  <div className="md:col-span-4 min-w-0 order-3 md:order-none">
+                    <div className="text-[10px] sm:text-xs text-text-muted leading-relaxed italic bg-black/20 p-2 rounded border border-white/5 line-clamp-2 sm:line-clamp-none">
                       "{skill.when_to_use || 'No usage description'}"
                     </div>
                   </div>
 
-                  <div className="col-span-3">
+                  <div className="md:col-span-3 min-w-0 order-2 md:order-none">
                     <div className="flex flex-wrap gap-1">
                       {(skill.allowed_tools || []).map(tool => (
-                        <span key={tool} className="px-2 py-1 rounded bg-blue-500/10 text-blue-400 text-xs border border-blue-500/20 font-mono">
+                        <span key={tool} className="px-2 py-1 rounded bg-blue-500/10 text-blue-400 text-[10px] sm:text-xs border border-blue-500/20 font-mono">
                           {tool}
                         </span>
                       ))}
                     </div>
                   </div>
 
-                  <div className="col-span-1 text-right font-mono text-sm text-text-muted">
+                  <div className="hidden md:block md:col-span-1 text-right font-mono text-sm text-text-muted">
                     <span className="bg-surface px-2 py-1 rounded">{formatVersion(skill.version)}</span>
                   </div>
                 </div>
               ))}
 
               {filteredSkills.length === 0 && (
-                <div className="text-center py-20 text-text-muted">
-                  <Terminal className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                  <p>{selectedKeywords.length > 0 ? "No skills found matching your filters." : "No skills in index yet."}</p>
+                <div className="text-center py-12 sm:py-20 text-text-muted px-2">
+                  <Terminal className="w-10 h-10 sm:w-12 sm:h-12 mx-auto mb-4 opacity-20" />
+                  <p className="text-sm sm:text-base">{selectedKeywords.length > 0 ? "No skills found matching your filters." : "No skills in index yet."}</p>
                 </div>
               )}
             </div>
@@ -307,11 +356,11 @@ export const SkillList = () => {
       {/* New Skill: enter skill id + validate */}
       {showCreateModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 sm:p-6"
           onClick={() => setShowCreateModal(false)}
         >
           <div
-            className="bg-[#0F1117] border border-border rounded-lg p-6 w-full max-w-md shadow-xl"
+            className="bg-[#0F1117] border border-border rounded-lg p-4 sm:p-6 w-full max-w-md shadow-xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-lg font-semibold text-white mb-4">新建 Skill</h3>
@@ -321,28 +370,29 @@ export const SkillList = () => {
             <input
               type="text"
               value={newSkillId}
-              onChange={(e) => {
-                setNewSkillId(e.target.value);
-                setValidateResult(null);
-              }}
+              onChange={(e) => setNewSkillId(e.target.value)}
               placeholder="e.g. my-csv-analyzer"
               className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm font-mono placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-primary mb-3"
               autoFocus
             />
-            {validateResult && (
-              <p
-                className={cn(
-                  'text-sm mb-3',
-                  validateResult.valid && validateResult.available
-                    ? 'text-green-400'
-                    : 'text-amber-400'
-                )}
-              >
-                {validateResult.valid && validateResult.available
-                  ? '该 ID 可用'
-                  : validateResult.message}
-              </p>
-            )}
+            {(() => {
+              const id = newSkillId.trim();
+              const entry = id ? validationMap[id] : null;
+              const formatCheck = id ? validateSkillIdFormat(id) : null;
+              if (entry) {
+                if (entry.status === 'checking') {
+                  return <p className="text-sm mb-3 text-text-muted">校验中…</p>;
+                }
+                if (entry.status === 'valid') {
+                  return <p className="text-sm mb-3 text-green-400">该 ID 可用</p>;
+                }
+                return <p className="text-sm mb-3 text-amber-400">{entry.message}</p>;
+              }
+              if (formatCheck && !formatCheck.valid) {
+                return <p className="text-sm mb-3 text-amber-400">{formatCheck.message}</p>;
+              }
+              return null;
+            })()}
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -353,16 +403,8 @@ export const SkillList = () => {
               </button>
               <button
                 type="button"
-                onClick={handleValidateId}
-                disabled={isValidating || !newSkillId.trim()}
-                className="px-4 py-2 border border-primary/50 text-primary rounded hover:bg-primary/10 disabled:opacity-50"
-              >
-                {isValidating ? '校验中…' : '校验'}
-              </button>
-              <button
-                type="button"
                 onClick={handleConfirmCreate}
-                disabled={!validateResult?.valid || !validateResult?.available}
+                disabled={!newSkillId.trim() || !validateSkillIdFormat(newSkillId.trim()).valid}
                 className="px-4 py-2 bg-primary text-white rounded hover:opacity-90 disabled:opacity-50"
               >
                 创建

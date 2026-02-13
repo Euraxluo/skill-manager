@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ChevronRight, ChevronDown, FileText, Folder, FolderOpen, Trash2, Plus } from 'lucide-react';
 import { SkillFile } from '../types';
 import { cn } from '../lib/utils';
+import type { PendingChangeSummary } from '../hooks/useCreateSkillChat';
 
 interface FileNode {
     name: string;
@@ -17,6 +18,7 @@ interface FileTreeProps {
     onFileSelect: (path: string) => void;
     onFileDelete?: (path: string) => void;
     onFileCreate?: (path: string, isDirectory: boolean) => void;
+    pendingChangeMap?: Record<string, PendingChangeSummary>;
 }
 
 // 构建文件树结构
@@ -87,10 +89,12 @@ const FileTreeNode: React.FC<{
     activeFile: string;
     onFileSelect: (path: string) => void;
     onFileDelete?: (path: string) => void;
+    pendingChangeMap?: Record<string, PendingChangeSummary>;
     level: number;
-}> = ({ node, activeFile, onFileSelect, onFileDelete, level }) => {
+}> = ({ node, activeFile, onFileSelect, onFileDelete, pendingChangeMap, level }) => {
     const [isExpanded, setIsExpanded] = useState(true);
     const isActive = node.type === 'file' && node.path === activeFile;
+    const pending = node.type === 'file' ? pendingChangeMap?.[node.path] : undefined;
 
     const handleClick = () => {
         if (node.type === 'file') {
@@ -111,52 +115,72 @@ const FileTreeNode: React.FC<{
         <div>
             <div
                 className={cn(
-                    "flex items-center gap-1 px-2 py-1 text-sm cursor-pointer hover:bg-surface/50 group",
-                    isActive && "bg-primary/20 text-primary"
+                    "flex items-center gap-1 px-2 py-0.5 text-xs cursor-pointer hover:bg-surface/50 group",
+                    isActive && "bg-primary/20 text-primary",
+                    pending?.status === 'added' && 'bg-green-500/10',
+                    pending?.status === 'modified' && 'bg-amber-500/10',
+                    pending?.status === 'deleted' && 'bg-red-500/10'
                 )}
-                style={{ paddingLeft: `${level * 12 + 8}px` }}
+                style={{ paddingLeft: `${level * 10 + 6}px` }}
                 onClick={handleClick}
             >
                 {node.type === 'directory' ? (
                     <>
                         {isExpanded ? (
-                            <ChevronDown className="w-3 h-3 text-text-muted" />
+                            <ChevronDown className="w-2.5 h-2.5 text-text-muted shrink-0" />
                         ) : (
-                            <ChevronRight className="w-3 h-3 text-text-muted" />
+                            <ChevronRight className="w-2.5 h-2.5 text-text-muted shrink-0" />
                         )}
                         {isExpanded ? (
-                            <FolderOpen className="w-4 h-4 text-yellow-500" />
+                            <FolderOpen className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
                         ) : (
-                            <Folder className="w-4 h-4 text-yellow-500" />
+                            <Folder className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
                         )}
                     </>
                 ) : (
                     <>
-                        <div className="w-3" />
-                        <FileText className="w-4 h-4 text-blue-400" />
+                        <div className="w-2.5 shrink-0" />
+                        <FileText className="w-3.5 h-3.5 text-blue-400 shrink-0" />
                     </>
                 )}
-                <span className={cn("flex-1 truncate", isActive ? "font-semibold" : "text-text")}>
+                <span className={cn("flex-1 truncate min-w-0", isActive ? "font-semibold" : "text-text")}>
                     {node.name}
                 </span>
+                {pending && (
+                    <div className="flex items-center gap-0.5 mr-0.5 shrink-0">
+                        <span
+                            className={cn(
+                                'text-[10px] px-1 rounded border font-semibold',
+                                pending.status === 'added' && 'text-green-300 border-green-500/40 bg-green-500/10',
+                                pending.status === 'modified' && 'text-amber-300 border-amber-500/40 bg-amber-500/10',
+                                pending.status === 'deleted' && 'text-red-300 border-red-500/40 bg-red-500/10'
+                            )}
+                        >
+                            {pending.status === 'added' ? 'A' : pending.status === 'deleted' ? 'D' : 'M'}
+                        </span>
+                        <span className="text-[10px] text-green-300">+{pending.addedLines}</span>
+                        <span className="text-[10px] text-red-300">-{pending.deletedLines}</span>
+                    </div>
+                )}
                 {node.type === 'file' && node.path !== 'SKILL.md' && onFileDelete && (
                     <button
                         onClick={handleDelete}
-                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-red-500/20 rounded"
+                        className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-red-500/20 rounded shrink-0"
                     >
-                        <Trash2 className="w-3 h-3 text-red-400" />
+                        <Trash2 className="w-2.5 h-2.5 text-red-400" />
                     </button>
                 )}
             </div>
             {node.type === 'directory' && isExpanded && node.children && (
                 <div>
-                    {node.children.map((child, idx) => (
+                    {node.children.map((child) => (
                         <FileTreeNode
                             key={child.path}
                             node={child}
                             activeFile={activeFile}
                             onFileSelect={onFileSelect}
                             onFileDelete={onFileDelete}
+                            pendingChangeMap={pendingChangeMap}
                             level={level + 1}
                         />
                     ))}
@@ -171,21 +195,22 @@ export const FileTree: React.FC<FileTreeProps> = ({
     activeFile,
     onFileSelect,
     onFileDelete,
-    onFileCreate
+    onFileCreate,
+    pendingChangeMap
 }) => {
     const tree = buildFileTree(files);
 
     return (
-        <div className="h-full flex flex-col bg-[#0F1117] border-r border-border">
-            <div className="px-3 py-2 border-b border-border flex items-center justify-between">
-                <span className="text-xs font-semibold text-text-muted uppercase">Files</span>
+        <div className="flex-1 min-h-0 flex flex-col bg-[#0F1117] border-r border-border">
+            <div className="px-2 py-1.5 border-b border-border flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-text-muted uppercase">Files</span>
                 {onFileCreate && (
                     <button
                         onClick={() => onFileCreate('', false)}
-                        className="p-1 hover:bg-surface rounded"
+                        className="p-0.5 hover:bg-surface rounded"
                         title="New File"
                     >
-                        <Plus className="w-3.5 h-3.5 text-text-muted" />
+                        <Plus className="w-3 h-3 text-text-muted" />
                     </button>
                 )}
             </div>
@@ -197,6 +222,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
                         activeFile={activeFile}
                         onFileSelect={onFileSelect}
                         onFileDelete={onFileDelete}
+                        pendingChangeMap={pendingChangeMap}
                         level={0}
                     />
                 ))}

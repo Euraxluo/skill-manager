@@ -37,17 +37,16 @@ export const EditorArea = ({
     fileGuidance
 }: EditorAreaProps) => {
     return (
-        <div className="flex-1 flex flex-col h-full border-r border-border">
+        <div className="flex-1 min-h-0 flex flex-col h-full border-r border-border">
             {activeFile === 'SKILL.md' ? (
                 <>
-                    <div className="px-4 py-2 border-b border-border bg-black/30 flex items-center justify-between text-[11px] text-text-muted font-mono">
+                    <div className="px-4 py-1 border-b border-border bg-black/30 flex items-center text-[10px] text-text-muted font-mono">
                         <span>SKILL.md · {skillLineCount} lines</span>
-                        <span>Target ≤ 500 lines (progressive disclosure)</span>
                     </div>
                     <div className="h-[35%] border-b border-border flex flex-col relative group">
-                        <div className="px-4 py-1.5 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
-                            <span className="flex items-center gap-2"><Box className="w-3 h-3" /> CONFIGURATION (YAML)</span>
-                            <span className="text-xs opacity-50">config.yaml</span>
+                        <div className="px-4 py-1 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
+                            <span className="flex items-center gap-1.5"><Box className="w-2.5 h-2.5" /> CONFIGURATION (YAML)</span>
+                            <span className="text-[10px] opacity-50">config.yaml</span>
                         </div>
                         <Editor
                             height="100%"
@@ -59,9 +58,9 @@ export const EditorArea = ({
                         />
                     </div>
                     <div className="flex-1 flex flex-col">
-                        <div className="px-4 py-1.5 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
-                            <span className="flex items-center gap-2"><Cpu className="w-3 h-3" /> INSTRUCTION (MARKDOWN)</span>
-                            <span className="text-xs opacity-50">instruction.md</span>
+                        <div className="px-4 py-1 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
+                            <span className="flex items-center gap-1.5"><Cpu className="w-2.5 h-2.5" /> INSTRUCTION (MARKDOWN)</span>
+                            <span className="text-[10px] opacity-50">instruction.md</span>
                         </div>
                         <Editor
                             height="100%"
@@ -74,13 +73,13 @@ export const EditorArea = ({
                     </div>
                 </>
             ) : (
-                <div className="flex-1 flex flex-col">
-                    <div className="flex-1 flex flex-col h-full">
+                <div className="flex-1 min-h-0 flex flex-col">
+                    <div className="flex-1 min-h-0 flex flex-col h-full">
                         <div className="h-10 bg-surface border-b border-border flex items-center px-4 text-xs text-text-muted uppercase tracking-wider">
                             {activeFile}
                         </div>
                         {activeFileCategory === 'office' ? (
-                            <div className="h-full bg-white">
+                            <div className="flex-1 min-h-0 bg-white">
                                 <OfficeEditor
                                     key={activeFile}
                                     fileUrl={fileContents[activeFile]}
@@ -172,15 +171,17 @@ export const EditorArea = ({
                         ) : (
                             <>
                                 {/* Fallback: Text Editor (Used for plaintext, and unknown text files) */}
-                                <Editor
-                                    height="100%"
-                                    defaultLanguage={activeFileLanguage}
-                                    language={activeFileLanguage}
-                                    theme="vs-dark"
-                                    value={fileContents[activeFile] ?? ''}
-                                    onChange={handleGenericFileChange}
-                                    options={{ minimap: { enabled: false }, fontSize: 13, fontFamily: 'JetBrains Mono', padding: { top: 16 }, wordWrap: 'on' }}
-                                />
+                                <div className="flex-1 min-h-0">
+                                    <Editor
+                                        height="100%"
+                                        defaultLanguage={activeFileLanguage}
+                                        language={activeFileLanguage}
+                                        theme="vs-dark"
+                                        value={fileContents[activeFile] ?? ''}
+                                        onChange={handleGenericFileChange}
+                                        options={{ minimap: { enabled: false }, fontSize: 13, fontFamily: 'JetBrains Mono', padding: { top: 16 }, wordWrap: 'on' }}
+                                    />
+                                </div>
                                 <div className="px-4 py-2 border-t border-border text-[11px] text-text-muted">
                                     {fileGuidance}
                                 </div>

@@ -39,37 +39,37 @@ export const ToolServerTree: React.FC<ToolServerTreeProps> = ({
         }
 
         return (
-            <div className="mb-2">
+            <div className="mb-1.5">
                 <div
                     className={cn(
-                        "flex items-center gap-2 p-2 rounded-md hover:bg-surface/50 cursor-pointer select-none",
-                        depth > 0 && "ml-6"
+                        "flex items-center gap-1.5 p-1.5 rounded-md hover:bg-surface/50 cursor-pointer select-none",
+                        depth > 0 && "ml-4"
                     )}
                     onClick={() => setExpanded(!expanded)}
                 >
                     {expanded ?
-                        <ChevronDown className="w-4 h-4 text-text-muted" /> :
-                        <ChevronRight className="w-4 h-4 text-text-muted" />
+                        <ChevronDown className="w-3.5 h-3.5 text-text-muted shrink-0" /> :
+                        <ChevronRight className="w-3.5 h-3.5 text-text-muted shrink-0" />
                     }
-                    <div className="flex items-center gap-2 flex-1">
-                        <Server className={cn("w-4 h-4", depth === 0 ? "text-primary" : "text-text-muted")} />
-                        <span className="font-medium text-sm">{server.serverName}</span>
+                    <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                        <Server className={cn("w-3.5 h-3.5 shrink-0", depth === 0 ? "text-primary" : "text-text-muted")} />
+                        <span className="font-medium text-xs truncate">{server.serverName}</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                         {server.status === 'connected' ? (
-                            <span className="flex items-center gap-1 text-[10px] text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded border border-green-400/20">
-                                <CheckCircle2 className="w-3 h-3" /> Connected
+                            <span className="flex items-center gap-0.5 text-[10px] text-green-400 bg-green-400/10 px-1 py-0.5 rounded border border-green-400/20">
+                                <CheckCircle2 className="w-2.5 h-2.5" /> Connected
                             </span>
                         ) : (
-                            <span className="flex items-center gap-1 text-[10px] text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded border border-red-400/20">
-                                <XCircle className="w-3 h-3" /> Disconnected
+                            <span className="flex items-center gap-0.5 text-[10px] text-red-400 bg-red-400/10 px-1 py-0.5 rounded border border-red-400/20">
+                                <XCircle className="w-2.5 h-2.5" /> Disconnected
                             </span>
                         )}
                     </div>
                 </div>
 
                 {expanded && (
-                    <div className="mt-1 ml-4 border-l border-border pl-4 space-y-1">
+                    <div className="mt-0.5 ml-3 border-l border-border pl-3 space-y-0.5">
                         {/* Tools */}
                         {filteredTools.map((tool) => {
                             const isSelected = selectedTools.includes(tool.name);
@@ -80,7 +80,7 @@ export const ToolServerTree: React.FC<ToolServerTreeProps> = ({
                                     key={tool.name}
                                     data-testid={`tool-row-${tool.name}`}
                                     className={cn(
-                                        "flex items-start gap-3 p-2 rounded-md group transition-all",
+                                        "flex items-start gap-2 p-1.5 rounded-md group transition-all",
                                         isInteractive && "cursor-pointer",
                                         isSelected
                                             ? "bg-primary/10 border border-primary/50"
@@ -96,15 +96,15 @@ export const ToolServerTree: React.FC<ToolServerTreeProps> = ({
                                             {isSelected && <Plus className="w-2.5 h-2.5 text-white" />}
                                         </div>
                                     )}
-                                    {!isInteractive && <Box className="w-4 h-4 text-purple-400 mt-0.5" />}
+                                    {!isInteractive && <Box className="w-3.5 h-3.5 text-purple-400 mt-0.5 shrink-0" />}
                                     <div className="flex flex-col min-w-0 flex-1">
                                         <span className={cn(
-                                            "text-sm font-mono truncate",
+                                            "text-xs font-mono truncate",
                                             isSelected ? "text-text" : "text-text group-hover:text-purple-300"
                                         )}>
                                             {tool.name}
                                         </span>
-                                        <span className="text-xs text-text-muted truncate">{tool.description}</span>
+                                        <span className="text-[10px] text-text-muted truncate leading-snug">{tool.description}</span>
                                     </div>
                                 </div>
                             );
@@ -120,11 +120,11 @@ export const ToolServerTree: React.FC<ToolServerTreeProps> = ({
     };
 
     if (servers.length === 0) {
-        return <div className="text-xs text-text-muted text-center py-4">No MCP servers available</div>;
+        return <div className="text-[11px] text-text-muted text-center py-2">No MCP servers available</div>;
     }
 
     return (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
             {servers.map((server, idx) => (
                 <ServerNode key={idx} server={server} />
             ))}

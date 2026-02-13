@@ -22,19 +22,19 @@
  * ============================================================================
  */
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
 import { EditorTab } from '../types';
-import { YamlHelper } from '../lib/yamlHelper';
 
 import { useSkillData } from '../hooks/useSkillData';
 import { useFileManagement } from '../hooks/useFileManagement';
 import { useToolManagement } from '../hooks/useToolManagement';
 import { useQualityCheck } from '../hooks/useQualityCheck';
+import { useCreateSkillChat } from '../hooks/useCreateSkillChat';
 
 // UI Components
 import { EditorHeader } from '../components/editor/EditorHeader';
+import { EditorCenterToolbar } from '../components/editor/EditorCenterToolbar';
 import { LeftPanel } from '../components/editor/LeftPanel';
 import { EditorArea } from '../components/editor/EditorArea';
 import { PreviewArea } from '../components/editor/PreviewArea';
@@ -42,6 +42,20 @@ import { RightPanel } from '../components/editor/RightPanel';
 import { EditorDiff } from '../components/editor/EditorDiff';
 import { EditorSkeleton } from '../components/editor/EditorSkeleton';
 import { ConfirmDialog } from '../components/ui/ConfirmDialog';
+
+const inferSkillFileType = (path: string) => {
+    if (path === 'SKILL.md') return 'skill' as const;
+    if (path.startsWith('scripts/')) return 'script' as const;
+    if (
+        path.startsWith('references/') ||
+        path.startsWith('reference/') ||
+        path.startsWith('resources/') ||
+        path.startsWith('assets/')
+    ) {
+        return 'resource' as const;
+    }
+    return 'other' as const;
+};
 
 export const SkillEditor = () => {
     // 1. Data Layer Hook
@@ -98,6 +112,18 @@ export const SkillEditor = () => {
         setMdContent
     );
 
+    const createSkillChat = useCreateSkillChat({
+        activeFile,
+        yamlContent,
+        mdContent,
+        files,
+        fileContents,
+        setYamlContent,
+        setMdContent,
+        setFiles,
+        setFileContents
+    });
+
     // 3. Tool Management Hook
     const {
         availableServers,
@@ -147,9 +173,12 @@ export const SkillEditor = () => {
 
     const [activeTab, setActiveTab] = useState<EditorTab>('editor');
     const [leftPanel, setLeftPanel] = useState<'files' | 'history'>('files');
-    const [aiPrompt, setAiPrompt] = useState('');
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [showAiPanel, setShowAiPanel] = useState(false);
+    const [leftPanelOpen, setLeftPanelOpen] = useState(() =>
+        typeof window !== 'undefined' && window.innerWidth < 1024 ? false : true
+    );
+    const [rightPanelOpen, setRightPanelOpen] = useState(() =>
+        typeof window !== 'undefined' && window.innerWidth < 1024 ? false : true
+    );
     const [showPublishModal, setShowPublishModal] = useState(false);
     const [publishVersion, setPublishVersion] = useState('v1.0.0');
     const [publishMessage, setPublishMessage] = useState('');
@@ -184,41 +213,6 @@ export const SkillEditor = () => {
             setPublishError(msg);
         } finally {
             setIsPublishing(false);
-        }
-    };
-
-    // AI Generation Logic (Consider moving to hook later)
-    const handleAiGenerate = async () => {
-        if (!aiPrompt) return;
-        setIsGenerating(true);
-        try {
-            const generated = await api.generateSkillContent(aiPrompt);
-
-            // Structure: We expect the AI to return fields. We apply them to YAML and MD editors.
-            const currentMeta = YamlHelper.parse(yamlContent);
-
-            // Merge Metadata
-            const newMeta = {
-                ...currentMeta,
-                description: generated.description || currentMeta.description,
-                when_to_use: generated.when_to_use || currentMeta.when_to_use,
-                // Only add tools if specified
-                allowed_tools: Array.from(new Set([...(currentMeta.allowed_tools || []), ...(generated.allowed_tools || [])]))
-            };
-
-            setYamlContent(YamlHelper.dump(newMeta));
-
-            // Update Instruction if generated
-            if (generated.instruction) {
-                setMdContent(generated.instruction);
-            }
-
-            setShowAiPanel(false);
-            setAiPrompt('');
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setIsGenerating(false);
         }
     };
 
@@ -263,6 +257,27 @@ export const SkillEditor = () => {
         return 'Use supporting files for reusable knowledge that should not live directly in SKILL.md.';
     }, [activeFile]);
 
+    const handlePreviewPendingChange = useCallback((path: string) => {
+        handleFileSelect(path);
+        setActiveTab('diff');
+    }, [handleFileSelect]);
+
+    const filesWithPendingChanges = useMemo(() => {
+        const next = [...files];
+        const existingPaths = new Set(files.map((file) => file.path));
+        for (const change of createSkillChat.pendingChanges) {
+            if (change.status !== 'added') continue;
+            if (existingPaths.has(change.path)) continue;
+            existingPaths.add(change.path);
+            next.push({
+                path: change.path,
+                type: inferSkillFileType(change.path),
+                language: detectLanguageForPath(change.path),
+            });
+        }
+        return next;
+    }, [files, createSkillChat.pendingChanges, detectLanguageForPath]);
+
     if (loading) {
         return <EditorSkeleton />;
     }
@@ -270,11 +285,9 @@ export const SkillEditor = () => {
     if (!skill) return <div className="flex h-full items-center justify-center text-red-400">Skill not found</div>;
 
     return (
-        <div className="flex flex-col h-screen bg-background text-text">
+        <div className="flex flex-col h-screen overflow-hidden bg-background text-text">
             <EditorHeader
                 skill={skill}
-                activeTab={activeTab}
-                setActiveTab={setActiveTab}
                 activeFileLanguage={activeFileLanguage}
                 isSaving={isSaving}
                 handleSave={handleSave}
@@ -282,11 +295,21 @@ export const SkillEditor = () => {
                 onPublishClick={() => { setPublishError(null); setShowPublishModal(true); }}
             />
 
-            <div className="flex-1 overflow-hidden flex bg-[#1E1E1E]">
+            <EditorCenterToolbar
+                activeTab={activeTab}
+                setActiveTab={setActiveTab}
+                leftPanelOpen={leftPanelOpen}
+                rightPanelOpen={rightPanelOpen}
+                onToggleLeftPanel={() => setLeftPanelOpen((v) => !v)}
+                onToggleRightPanel={() => setRightPanelOpen((v) => !v)}
+            />
+
+            <div className="flex-1 min-h-0 overflow-hidden flex bg-[#1E1E1E]">
+                {leftPanelOpen && (
                 <LeftPanel
                     leftPanel={leftPanel}
                     setLeftPanel={setLeftPanel}
-                    files={files}
+                    files={filesWithPendingChanges}
                     activeFile={activeFile}
                     onFileSelect={handleFileSelect}
                     onFileDelete={handleFileDelete}
@@ -300,24 +323,61 @@ export const SkillEditor = () => {
                     handleCreateCustomFile={handleCreateCustomFile}
                     setShowNewFileForm={setShowNewFileForm}
                     onSwitchVersion={switchVersion}
+                    pendingChangeMap={createSkillChat.pendingChangeMap}
+                    latestVersion={(skill as { latest_version?: string })?.latest_version ?? skill?.version}
                 />
+                )}
 
-                {activeTab === 'editor' && (
-                    <div className="flex-1 flex h-full">
-                        <EditorArea
-                            activeFile={activeFile}
-                            activeFileCategory={activeFileCategory}
-                            activeFileLanguage={activeFileLanguage}
-                            yamlContent={yamlContent}
-                            setYamlContent={setYamlContent}
-                            mdContent={mdContent}
-                            setMdContent={setMdContent}
-                            fileContents={fileContents}
-                            handleGenericFileChange={handleGenericFileChange}
-                            skillLineCount={skillLineCount}
-                            handleOpenOffice={handleOpenOffice}
-                            fileGuidance={fileGuidance}
-                        />
+                {/* Center content (editor / preview / diff) and right panel are siblings so right panel shows in any tab when open */}
+                <div className="flex-1 min-h-0 overflow-hidden flex min-w-0">
+                    {activeTab === 'editor' && (
+                        <div className="flex-1 min-h-0 overflow-hidden min-w-0">
+                            <EditorArea
+                                activeFile={activeFile}
+                                activeFileCategory={activeFileCategory}
+                                activeFileLanguage={activeFileLanguage}
+                                yamlContent={yamlContent}
+                                setYamlContent={setYamlContent}
+                                mdContent={mdContent}
+                                setMdContent={setMdContent}
+                                fileContents={fileContents}
+                                handleGenericFileChange={handleGenericFileChange}
+                                skillLineCount={skillLineCount}
+                                handleOpenOffice={handleOpenOffice}
+                                fileGuidance={fileGuidance}
+                            />
+                        </div>
+                    )}
+
+                    {activeTab === 'preview' && (
+                        <div className="flex-1 min-h-0 overflow-hidden min-w-0">
+                            <PreviewArea
+                                activeFile={activeFile}
+                                activeFileCategory={activeFileCategory}
+                                activeFileLanguage={activeFileLanguage}
+                                yamlContent={yamlContent}
+                                mdContent={mdContent}
+                                fileContents={fileContents}
+                                handleOpenOffice={handleOpenOffice}
+                            />
+                        </div>
+                    )}
+
+                    {activeTab === 'diff' && (
+                        <div className="flex-1 min-h-0 overflow-hidden min-w-0">
+                            <EditorDiff
+                                activeFile={activeFile}
+                                activeFileLanguage={activeFileLanguage}
+                                skill={skill}
+                                yamlContent={yamlContent}
+                                mdContent={mdContent}
+                                fileContents={fileContents}
+                                pendingChange={createSkillChat.pendingRawChanges[activeFile]}
+                            />
+                        </div>
+                    )}
+
+                    {rightPanelOpen && (
                         <RightPanel
                             availableServers={availableServers}
                             toolSearch={toolSearch}
@@ -325,42 +385,15 @@ export const SkillEditor = () => {
                             parsedMetadata={parsedMetadata}
                             currentParsedTools={currentParsedTools}
                             handleToolToggle={handleToolToggle}
-                            showAiPanel={showAiPanel}
-                            setShowAiPanel={setShowAiPanel}
-                            aiPrompt={aiPrompt}
-                            setAiPrompt={setAiPrompt}
-                            isGenerating={isGenerating}
-                            handleAiGenerate={handleAiGenerate}
+                            createSkillChat={createSkillChat}
                             qualityChecks={qualityChecks}
                             qualityScore={qualityScore}
                             resourceStats={resourceStats}
                             updateMetadataField={updateMetadataField}
+                            onPreviewPendingChange={handlePreviewPendingChange}
                         />
-                    </div>
-                )}
-
-                {activeTab === 'preview' && (
-                    <PreviewArea
-                        activeFile={activeFile}
-                        activeFileCategory={activeFileCategory}
-                        activeFileLanguage={activeFileLanguage}
-                        yamlContent={yamlContent}
-                        mdContent={mdContent}
-                        fileContents={fileContents}
-                        handleOpenOffice={handleOpenOffice}
-                    />
-                )}
-
-                {activeTab === 'diff' && (
-                    <EditorDiff
-                        activeFile={activeFile}
-                        activeFileLanguage={activeFileLanguage}
-                        skill={skill}
-                        yamlContent={yamlContent}
-                        mdContent={mdContent}
-                        fileContents={fileContents}
-                    />
-                )}
+                    )}
+                </div>
             </div>
 
             <ConfirmDialog

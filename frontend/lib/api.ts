@@ -1,10 +1,12 @@
 import { SkillDefinition, SkillHistoryEntry, MCPServer, SkillFile } from '../types';
 
-// API Base URL: empty = same origin (use Vite proxy in dev); set VITE_API_BASE_URL for production backend.
+// API Base URL: in dev use same-origin (Vite proxy /v1 → 8000); else VITE_API_BASE_URL or localhost:8000.
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL !== undefined
     ? String(import.meta.env.VITE_API_BASE_URL)
-    : 'http://localhost:8000';
+    : import.meta.env.DEV
+      ? ''
+      : 'http://localhost:8000';
 
 // Backend Response Types (list returns SkillSummary-like: id, name, latest_version, namespace, ...)
 interface SkillListResponse {
@@ -457,6 +459,7 @@ author: ${data.author || 'unknown'}
     };
     return langMap[ext || ''] || 'plaintext';
   }
+
 }
 
 export const api = new ApiClient();

@@ -26,3 +26,15 @@
 ::-webkit-scrollbar-thumb:hover {
     background: #58A6FF;
 }
+
+/* Markdown preview: fix tight line spacing for inline images (e.g. shields.io badges) inside paragraphs */
+.markdown-body p img {
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0.35em 0.5em 0.35em 0;
+}
+.markdown-body p a:has(img) {
+    display: inline-block;
+    margin-right: 0.5em;
+    margin-bottom: 0.35em;
+}

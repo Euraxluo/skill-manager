@@ -31,46 +31,48 @@ export const useSkillData = () => {
 
             if (drafts[id]) {
                 loadedSkill = drafts[id];
-            } else if (!isNew) {
+            } else {
+                // Whenever we have id and no draft, try API first (so after publish we show latest, not default)
                 try {
                     loadedSkill = await api.getSkillById(id, namespace);
                 } catch (e) {
                     console.error("Failed to load skill", e);
                 }
-            } else {
-                // Create new skill
-                const defaultYaml = YamlHelper.dump({
-                    name: 'untitled-skill',
-                    description: '',
-                    when_to_use: '',
-                    allowed_tools: [],
-                    tags: [],
-                    author: 'me'
-                });
-                const defaultMd = '# Untitled Skill\n\nDescribe your skill logic here.';
-                const skillContent = YamlHelper.combineFrontmatter(defaultYaml, defaultMd);
+                // Only use default template for brand-new skill not yet saved (API 404)
+                if (!loadedSkill && isNew) {
+                    const defaultYaml = YamlHelper.dump({
+                        name: 'untitled-skill',
+                        description: '',
+                        when_to_use: '',
+                        allowed_tools: [],
+                        tags: [],
+                        author: 'me'
+                    });
+                    const defaultMd = '# Untitled Skill\n\nDescribe your skill logic here.';
+                    const skillContent = YamlHelper.combineFrontmatter(defaultYaml, defaultMd);
 
-                loadedSkill = {
-                    id: id,
-                    name: 'untitled-skill',
-                    version: '0.0.1',
-                    description: '',
-                    when_to_use: '',
-                    allowed_tools: [],
-                    ttl: 60,
-                    instruction: defaultMd,
-                    metadata: defaultYaml,
-                    files: [{
-                        path: 'SKILL.md',
-                        content: skillContent,
-                        type: 'skill',
-                        language: 'markdown'
-                    }],
-                    tags: [],
-                    author: 'me',
-                    last_updated: new Date().toISOString(),
-                    install_count: 0
-                };
+                    loadedSkill = {
+                        id: id,
+                        name: 'untitled-skill',
+                        version: '0.0.1',
+                        description: '',
+                        when_to_use: '',
+                        allowed_tools: [],
+                        ttl: 60,
+                        instruction: defaultMd,
+                        metadata: defaultYaml,
+                        files: [{
+                            path: 'SKILL.md',
+                            content: skillContent,
+                            type: 'skill',
+                            language: 'markdown'
+                        }],
+                        tags: [],
+                        author: 'me',
+                        last_updated: new Date().toISOString(),
+                        install_count: 0
+                    };
+                }
             }
 
             if (loadedSkill) {
@@ -78,8 +80,8 @@ export const useSkillData = () => {
 
                 // Extract YAML and Markdown from SKILL.md
                 const skillDoc = loadedSkill.files?.find(f => f.path === 'SKILL.md');
-                let skillDocContent = skillDoc?.content;
-                if (!skillDocContent && !isNew) {
+                let skillDocContent = typeof skillDoc?.content === 'string' ? skillDoc.content : null;
+                if (!skillDocContent) {
                     try {
                         skillDocContent = await api.getSkillFileContent(id, 'SKILL.md', namespace);
                     } catch (e) {

@@ -2,13 +2,10 @@ import { ArrowLeft, Save, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
-import { Tabs, TabsList, TabsTrigger } from '../../components/ui/Tabs';
-import { EditorTab, SkillDefinition } from '../../types';
+import { SkillDefinition } from '../../types';
 
 interface EditorHeaderProps {
     skill: SkillDefinition;
-    activeTab: EditorTab;
-    setActiveTab: (tab: EditorTab) => void;
     activeFileLanguage: string;
     isSaving: boolean;
     handleSave: () => void;
@@ -18,8 +15,6 @@ interface EditorHeaderProps {
 
 export const EditorHeader = ({
     skill,
-    activeTab,
-    setActiveTab,
     activeFileLanguage,
     isSaving,
     handleSave,
@@ -28,7 +23,6 @@ export const EditorHeader = ({
 }: EditorHeaderProps) => {
     const navigate = useNavigate();
     const scope = skill.namespace || skill.author || 'local';
-    const title = `${scope} / ${skill.name}`;
     const formatVersion = (version?: string) => {
         const raw = (version || '').trim();
         if (!raw) return 'v1.0.0';
@@ -36,49 +30,45 @@ export const EditorHeader = ({
     };
 
     return (
-        <header className="h-14 border-b border-border bg-[#0F1117] flex items-center justify-between px-4 z-10 shrink-0">
-            <div className="flex items-center gap-4">
+        <header className="min-h-11 max-h-14 border-b border-border bg-[#0F1117] flex items-center justify-between gap-2 px-3 py-1.5 z-10 shrink-0">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
                 <button
                     onClick={() => navigate(`/?namespace=${encodeURIComponent(skill.namespace || 'local')}`)}
-                    className="text-text-muted hover:text-white transition-colors"
+                    className="text-text-muted hover:text-white transition-colors p-0.5 -m-0.5 shrink-0"
                 >
-                    <ArrowLeft className="w-5 h-5" />
+                    <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div className="flex flex-col">
-                    <span className="font-mono text-sm font-semibold text-white">{title}</span>
-                    <span className="text-xs text-text-muted flex items-center gap-1">
-                        {formatVersion(skill.version)}
-                        {isDraft && <Badge variant="warning" className="ml-2">UNSAVED DRAFT</Badge>}
+                <div className="flex flex-col leading-tight min-w-0">
+                    <span className="font-mono text-[10px] sm:text-xs text-text-muted">
+                        {scope} / {formatVersion(skill.version)}
+                        {isDraft && <Badge variant="warning" className="ml-1.5 text-[9px]">UNSAVED DRAFT</Badge>}
                     </span>
+                    <span className="font-mono text-[10px] sm:text-xs font-semibold text-white break-words line-clamp-2">{skill.name}</span>
                 </div>
             </div>
 
-            <div className="flex items-center gap-2">
-                <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as EditorTab)}>
-                    <TabsList className="mr-4">
-                        <TabsTrigger value="editor">Code</TabsTrigger>
-                        <TabsTrigger value="preview">Preview</TabsTrigger>
-                        <TabsTrigger value="diff">Diff</TabsTrigger>
-                    </TabsList>
-                </Tabs>
-
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <Button
                     onClick={handleSave}
                     disabled={isSaving}
                     loading={isSaving}
                     variant="primary"
+                    size="sm"
+                    title="Save"
                 >
-                    <Save className="w-4 h-4" />
-                    Save
+                    <Save className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Save</span>
                 </Button>
                 {onPublishClick && (
                     <Button
                         onClick={onPublishClick}
                         variant="secondary"
+                        size="sm"
                         className="border border-primary/50 text-primary hover:bg-primary/10"
+                        title="Publish"
                     >
-                        <Upload className="w-4 h-4" />
-                        Publish
+                        <Upload className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">Publish</span>
                     </Button>
                 )}
             </div>
