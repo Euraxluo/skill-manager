@@ -1,0 +1,26 @@
+# mcp-agent Skill Manager Example
+# 
+# Usage:
+#   1. 复制 mcp_agent.secrets.yaml.example 为 mcp_agent.secrets.yaml 并填入 API Key
+#   2. 运行: uv run --with "mcp-agent[openai]" python main.py
+#
+# 前置条件: uv run main.py (在 skill-manager 根目录运行后端)
+
+execution_engine: asyncio
+
+logger:
+  transports:
+    - console
+  level: warning   # 改为 debug 可查看详细工具调用日志
+
+mcp:
+  servers:
+    # Skill Manager MCP 服务器 (本地运行)
+    skill_manager:
+      transport: streamable_http
+      url: "http://localhost:8000/mcp/"
+      http_timeout_seconds: 30
+      read_timeout_seconds: 60
+
+openai:
+  default_model: gpt-4o-mini
