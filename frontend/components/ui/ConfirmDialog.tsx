@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from './Button';
 
 interface ConfirmDialogProps {
@@ -16,12 +17,16 @@ export const ConfirmDialog = ({
     open,
     title,
     message,
-    confirmLabel = 'Confirm',
-    cancelLabel = 'Cancel',
+    confirmLabel,
+    cancelLabel,
     intent = 'primary',
     onConfirm,
     onCancel
 }: ConfirmDialogProps) => {
+    const { t } = useTranslation();
+    const finalConfirmLabel = confirmLabel || t('common.confirm');
+    const finalCancelLabel = cancelLabel || t('common.cancel');
+
     if (!open) return null;
 
     return (
@@ -31,10 +36,10 @@ export const ConfirmDialog = ({
                 <p className="mt-2 text-sm text-text-muted">{message}</p>
                 <div className="mt-6 flex justify-end gap-2">
                     <Button variant="secondary" onClick={onCancel}>
-                        {cancelLabel}
+                        {finalCancelLabel}
                     </Button>
                     <Button variant={intent === 'danger' ? 'danger' : 'primary'} onClick={onConfirm}>
-                        {confirmLabel}
+                        {finalConfirmLabel}
                     </Button>
                 </div>
             </div>

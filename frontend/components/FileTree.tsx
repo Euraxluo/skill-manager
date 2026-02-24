@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ChevronRight, ChevronDown, FileText, Folder, FolderOpen, Trash2, Plus } from 'lucide-react';
 import { SkillFile } from '../types';
 import { cn } from '../lib/utils';
@@ -198,17 +199,18 @@ export const FileTree: React.FC<FileTreeProps> = ({
     onFileCreate,
     pendingChangeMap
 }) => {
+    const { t } = useTranslation();
     const tree = buildFileTree(files);
 
     return (
         <div className="flex-1 min-h-0 flex flex-col bg-[#0F1117] border-r border-border">
             <div className="px-2 py-1.5 border-b border-border flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-text-muted uppercase">Files</span>
+                <span className="text-[11px] font-semibold text-text-muted uppercase">{t('leftPanel.files')}</span>
                 {onFileCreate && (
                     <button
                         onClick={() => onFileCreate('', false)}
                         className="p-0.5 hover:bg-surface rounded"
-                        title="New File"
+                        title={t('leftPanel.newFile')}
                     >
                         <Plus className="w-3 h-3 text-text-muted" />
                     </button>

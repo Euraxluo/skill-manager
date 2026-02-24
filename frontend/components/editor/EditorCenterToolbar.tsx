@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { PanelLeft, PanelRight, PanelLeftClose, PanelRightClose } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/Tabs';
 import { EditorTab } from '../../types';
@@ -21,18 +22,20 @@ export const EditorCenterToolbar = ({
     onToggleLeftPanel,
     onToggleRightPanel,
 }: EditorCenterToolbarProps) => {
+    const { t } = useTranslation();
+
     return (
         <div className="flex items-center justify-between gap-2 px-3 py-1 border-b border-border bg-[#1E1E1E] shrink-0 min-h-0">
             <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as EditorTab)}>
                 <TabsList className="h-6 bg-surface/80 border border-border p-0.5">
                     <TabsTrigger value="editor" className="px-2 py-0.5 text-[10px]">
-                        Code
+                        {t('editor.code')}
                     </TabsTrigger>
                     <TabsTrigger value="preview" className="px-2 py-0.5 text-[10px]">
-                        Preview
+                        {t('editor.preview')}
                     </TabsTrigger>
                     <TabsTrigger value="diff" className="px-2 py-0.5 text-[10px]">
-                        Diff
+                        {t('editor.diff')}
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
@@ -41,7 +44,7 @@ export const EditorCenterToolbar = ({
                 <button
                     type="button"
                     onClick={onToggleLeftPanel}
-                    title={leftPanelOpen ? 'Hide left panel (Files)' : 'Show left panel (Files)'}
+                    title={leftPanelOpen ? t('editor.hideLeftPanel') : t('editor.showLeftPanel')}
                     className={cn(
                         'p-1 rounded-md transition-colors',
                         leftPanelOpen
@@ -58,7 +61,7 @@ export const EditorCenterToolbar = ({
                 <button
                     type="button"
                     onClick={onToggleRightPanel}
-                    title={rightPanelOpen ? 'Hide right panel (Metadata & Tools)' : 'Show right panel (Metadata & Tools)'}
+                    title={rightPanelOpen ? t('editor.hideRightPanel') : t('editor.showRightPanel')}
                     className={cn(
                         'p-1 rounded-md transition-colors',
                         rightPanelOpen

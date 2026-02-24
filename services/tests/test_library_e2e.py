@@ -13,7 +13,7 @@ if os.getenv("RUN_SERVICES_LIBRARY_E2E_TESTS", "0") != "1":
     )
 
 # Path to the actual skill library
-LIBRARY_PATH = Path("src/opencode/skill/library")
+LIBRARY_PATH = Path("library")
 ABS_LIBRARY_PATH = Path(__file__).parent.parent.parent / "library"
 
 @pytest.fixture(scope="function", autouse=True)

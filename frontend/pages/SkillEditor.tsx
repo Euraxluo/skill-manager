@@ -24,6 +24,7 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { EditorTab } from '../types';
 
 import { useSkillData } from '../hooks/useSkillData';
@@ -59,6 +60,7 @@ const inferSkillFileType = (path: string) => {
 };
 
 export const SkillEditor = () => {
+    const { t } = useTranslation();
     // 1. Data Layer Hook
     const {
         id,
@@ -173,7 +175,7 @@ export const SkillEditor = () => {
 
         } catch (e) {
             console.error("Failed to open office file", e);
-            alert("Failed to open file in editor");
+            showToast(t('editor.failedToOpenFile'), 'error');
         }
     };
 
@@ -225,7 +227,7 @@ export const SkillEditor = () => {
 
     const handlePublish = async () => {
         const version = (publishVersionInputRef.current?.value ?? publishVersion).trim();
-        const message = (publishMessageInputRef.current?.value ?? publishMessage).trim() || 'Publish';
+        const message = (publishMessageInputRef.current?.value ?? publishMessage).trim() || t('common.publish');
         if (!version) return;
         setPublishError(null);
         setIsPublishing(true);
@@ -247,19 +249,19 @@ export const SkillEditor = () => {
             const result = await viewVersion(version);
             if (result === 'draft_missing') {
                 await refreshSkillAndHistory();
-                showToast('Draft 已被发布并清理，已切回 latest', 'info');
+                showToast(t('editor.draftCleared'), 'info');
             } else if (result === 'error') {
-                showToast('查看该版本失败，请稍后重试', 'error');
+                showToast(t('editor.viewVersionFailed'), 'error');
             }
         } catch {
             if (target === 'draft') {
                 await refreshSkillAndHistory();
-                showToast('Draft 已被发布并清理，已切回 latest', 'info');
+                showToast(t('editor.draftCleared'), 'info');
             } else {
-                showToast('查看该版本失败，请稍后重试', 'error');
+                showToast(t('editor.viewVersionFailed'), 'error');
             }
         }
-    }, [viewVersion, refreshSkillAndHistory, showToast]);
+    }, [viewVersion, refreshSkillAndHistory, showToast, t]);
 
     const currentParsedTools = useMemo(() => {
         return parsedMetadata.allowed_tools || [];
@@ -296,16 +298,16 @@ export const SkillEditor = () => {
 
     const fileGuidance = useMemo(() => {
         if (activeFile.startsWith('references/')) {
-            return 'References capture deep docs for variants so SKILL.md stays lean. Link to them instead of pasting long sections.';
+            return t('editor.referencesGuidance');
         }
         if (activeFile.startsWith('scripts/')) {
-            return 'Scripts store deterministic workflows or batch logic that would be error-prone to rewrite by hand.';
+            return t('editor.scriptsGuidance');
         }
         if (activeFile.startsWith('assets/')) {
-            return 'Assets feed final deliverables (templates, slides, icons). Keep binary files lightweight.';
+            return t('editor.assetsGuidance');
         }
-        return 'Use supporting files for reusable knowledge that should not live directly in SKILL.md.';
-    }, [activeFile]);
+        return t('editor.defaultGuidance');
+    }, [activeFile, t]);
 
     const handlePreviewPendingChange = useCallback((path: string) => {
         handleFileSelect(path);
@@ -332,7 +334,7 @@ export const SkillEditor = () => {
         return <EditorSkeleton />;
     }
 
-    if (!skill) return <div className="flex h-full items-center justify-center text-red-400">Skill not found</div>;
+    if (!skill) return <div className="flex h-full items-center justify-center text-red-400">{t('editor.skillNotFound')}</div>;
 
     return (
         <div className="flex flex-col h-screen overflow-hidden bg-background text-text">
@@ -356,27 +358,27 @@ export const SkillEditor = () => {
 
             <div className="flex-1 min-h-0 overflow-hidden flex bg-[#1E1E1E]">
                 {leftPanelOpen && (
-                <LeftPanel
-                    leftPanel={leftPanel}
-                    setLeftPanel={setLeftPanel}
-                    files={filesWithPendingChanges}
-                    activeFile={activeFile}
-                    onFileSelect={handleFileSelect}
-                    onFileDelete={handleFileDelete}
-                    openFileCreator={openFileCreator}
-                    handleTemplateInstall={handleTemplateInstall}
-                    handleFileUpload={handleFileUpload}
-                    history={history}
-                    showNewFileForm={showNewFileForm}
-                    newFilePath={newFilePath}
-                    setNewFilePath={setNewFilePath}
-                    handleCreateCustomFile={handleCreateCustomFile}
-                    setShowNewFileForm={setShowNewFileForm}
-                    onSwitchVersion={switchVersion}
-                    onViewVersion={handleViewVersion}
-                    pendingChangeMap={createSkillChat.pendingChangeMap}
-                    latestVersion={latestVersion ?? (skill as { latest_version?: string })?.latest_version ?? latestVersionFallback}
-                />
+                    <LeftPanel
+                        leftPanel={leftPanel}
+                        setLeftPanel={setLeftPanel}
+                        files={filesWithPendingChanges}
+                        activeFile={activeFile}
+                        onFileSelect={handleFileSelect}
+                        onFileDelete={handleFileDelete}
+                        openFileCreator={openFileCreator}
+                        handleTemplateInstall={handleTemplateInstall}
+                        handleFileUpload={handleFileUpload}
+                        history={history}
+                        showNewFileForm={showNewFileForm}
+                        newFilePath={newFilePath}
+                        setNewFilePath={setNewFilePath}
+                        handleCreateCustomFile={handleCreateCustomFile}
+                        setShowNewFileForm={setShowNewFileForm}
+                        onSwitchVersion={switchVersion}
+                        onViewVersion={handleViewVersion}
+                        pendingChangeMap={createSkillChat.pendingChangeMap}
+                        latestVersion={latestVersion ?? (skill as { latest_version?: string })?.latest_version ?? latestVersionFallback}
+                    />
                 )}
 
                 {/* Center content (editor / preview / diff) and right panel are siblings so right panel shows in any tab when open */}
@@ -451,8 +453,8 @@ export const SkillEditor = () => {
                 open={!!pendingConfirmation}
                 title={pendingConfirmation?.title || ''}
                 message={pendingConfirmation?.message || ''}
-                confirmLabel={pendingConfirmation?.confirmLabel || 'Confirm'}
-                cancelLabel={pendingConfirmation?.cancelLabel || 'Cancel'}
+                confirmLabel={pendingConfirmation?.confirmLabel || t('common.confirm')}
+                cancelLabel={pendingConfirmation?.cancelLabel || t('common.cancel')}
                 intent={pendingConfirmation?.intent || 'primary'}
                 onConfirm={confirmPendingAction}
                 onCancel={cancelPendingConfirmation}
@@ -462,7 +464,7 @@ export const SkillEditor = () => {
             {showPublishModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !isPublishing && (setShowPublishModal(false), setPublishError(null))}>
                     <div className="bg-[#0F1117] border border-border rounded-lg p-6 w-full max-w-md shadow-xl" onClick={e => e.stopPropagation()}>
-                        <h3 className="text-lg font-semibold text-white mb-4">Publish version</h3>
+                        <h3 className="text-lg font-semibold text-white mb-4">{t('editor.publishVersion')}</h3>
                         {publishError && (
                             <div className="mb-4 p-3 rounded bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
                                 {publishError}
@@ -470,24 +472,24 @@ export const SkillEditor = () => {
                         )}
                         <div className="space-y-4">
                             <div>
-                                <label className="text-xs text-text-muted block mb-1">Version (e.g. v1.0.0)</label>
+                                <label className="text-xs text-text-muted block mb-1">{t('editor.versionLabel')}</label>
                                 <input
                                     ref={publishVersionInputRef}
                                     className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm font-mono"
                                     value={publishVersion}
                                     onChange={e => setPublishVersion(e.target.value)}
-                                    placeholder="v1.0.0"
+                                    placeholder={t('editor.versionPlaceholder')}
                                 />
                             </div>
                             <div>
-                                <label className="text-xs text-text-muted block mb-1">Changelog message</label>
+                                <label className="text-xs text-text-muted block mb-1">{t('editor.changelogLabel')}</label>
                                 <textarea
                                     ref={publishMessageInputRef}
                                     className="w-full px-3 py-2 bg-surface border border-border rounded text-white text-sm resize-none"
                                     rows={3}
                                     value={publishMessage}
                                     onChange={e => setPublishMessage(e.target.value)}
-                                    placeholder="Describe this version..."
+                                    placeholder={t('editor.changelogPlaceholder')}
                                 />
                             </div>
                         </div>
@@ -497,14 +499,14 @@ export const SkillEditor = () => {
                                 onClick={() => !isPublishing && setShowPublishModal(false)}
                                 disabled={isPublishing}
                             >
-                                Cancel
+                                {t('common.cancel')}
                             </button>
                             <button
                                 className="px-4 py-2 bg-primary text-white rounded hover:opacity-90 disabled:opacity-50"
                                 onClick={handlePublish}
                                 disabled={isPublishing || !publishVersion.trim()}
                             >
-                                {isPublishing ? 'Publishing...' : 'Publish'}
+                                {isPublishing ? t('editor.publishing') : t('common.publish')}
                             </button>
                         </div>
                     </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import Editor from '@monaco-editor/react';
 import { Box, Cpu, FileText, Download, Edit, Image as ImageIcon, Video } from 'lucide-react';
 import DocViewer, { DocViewerRenderers } from '@cyntler/react-doc-viewer';
@@ -37,16 +38,18 @@ export const EditorArea = ({
     handleOpenOffice,
     fileGuidance
 }: EditorAreaProps) => {
+    const { t } = useTranslation();
+
     return (
         <div className="flex-1 min-h-0 flex flex-col h-full border-r border-border">
             {activeFile === 'SKILL.md' ? (
                 <>
                     <div className="px-4 py-1 border-b border-border bg-black/30 flex items-center text-[10px] text-text-muted font-mono">
-                        <span>SKILL.md · {skillLineCount} lines</span>
+                        <span>SKILL.md · {skillLineCount} {t('editor.lines')}</span>
                     </div>
                     <div className="h-[35%] border-b border-border flex flex-col relative group">
                         <div className="px-4 py-1 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
-                            <span className="flex items-center gap-1.5"><Box className="w-2.5 h-2.5" /> CONFIGURATION (YAML)</span>
+                            <span className="flex items-center gap-1.5"><Box className="w-2.5 h-2.5" /> {t('editor.configYaml')}</span>
                             <span className="text-[10px] opacity-50">config.yaml</span>
                         </div>
                         <Editor
@@ -60,7 +63,7 @@ export const EditorArea = ({
                     </div>
                     <div className="flex-1 flex flex-col">
                         <div className="px-4 py-1 bg-surface border-b border-border text-[10px] font-mono text-text-muted flex justify-between items-center select-none">
-                            <span className="flex items-center gap-1.5"><Cpu className="w-2.5 h-2.5" /> INSTRUCTION (MARKDOWN)</span>
+                            <span className="flex items-center gap-1.5"><Cpu className="w-2.5 h-2.5" /> {t('editor.instructionMd')}</span>
                             <span className="text-[10px] opacity-50">instruction.md</span>
                         </div>
                         <Editor
@@ -93,7 +96,7 @@ export const EditorArea = ({
                                 <div className="text-center space-y-4 max-w-4xl">
                                     <div className="text-sm text-text-muted mb-4 flex items-center justify-center gap-2">
                                         <ImageIcon className="w-4 h-4" />
-                                        <span>Images cannot be edited. Switch to Preview tab to view.</span>
+                                        <span>{t('editor.imageCannotEdit')}</span>
                                     </div>
                                     <img
                                         src={fileContents[activeFile]}
@@ -108,7 +111,7 @@ export const EditorArea = ({
                                 <div className="text-center space-y-4 max-w-4xl w-full">
                                     <div className="text-sm text-text-muted mb-4 flex items-center justify-center gap-2">
                                         <Video className="w-4 h-4" />
-                                        <span>Media files cannot be edited. Switch to Preview tab to view.</span>
+                                        <span>{t('editor.mediaCannotEdit')}</span>
                                     </div>
                                     {(() => {
                                         const mime = getMimeType(activeFile.split('.').pop() || '') || '';
@@ -154,10 +157,10 @@ export const EditorArea = ({
                                         </svg>
                                     </div>
                                     <div className="text-sm text-text-muted">
-                                        Binary file: {activeFile}
+                                        {t('editor.binaryFile')}: {activeFile}
                                     </div>
                                     <div className="text-xs text-text-muted/60">
-                                        Cannot display binary content in editor
+                                        {t('editor.cannotDisplayBinary')}
                                     </div>
                                 </div>
                             </div>

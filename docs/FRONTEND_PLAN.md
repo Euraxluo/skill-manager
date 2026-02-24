@@ -1,7 +1,7 @@
-# OpenCode Skill Platform - Frontend Architecture Plan
+# Skill Manager Skill Platform - Frontend Architecture Plan
 
 ## 1. Executive Summary
-The Frontend acts as the control plane for the OpenCode ecosystem. It is designed to be **stateless, highly responsive, and developer-centric**.
+The Frontend acts as the control plane for the Skill Manager ecosystem. It is designed to be **stateless, highly responsive, and developer-centric**.
 
 **Core Philosophy:**
 - **OSS-Native**: Supports the backend's "Serverless Database" architecture (S3-based).

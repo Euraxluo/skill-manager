@@ -1,6 +1,5 @@
-# OpenCode Skill Module
-
-The `opencode.skill` module provides the core framework for defining, loading, and managing "Skills" in the OpenCode system. A Skill encapsulates a specific capability (e.g., translation, data analysis) with a system prompt (Instruction), metadata, and optional MCP tools.
+# Skill Manager
+管理和加载 Skill 的核心框架。Skill 封装了特定的能力（如翻译、数据分析），包含系统提示词 (Instruction)、元数据以及可选的 MCP 工具。
 
 ## 1. System Architecture
 
@@ -120,7 +119,7 @@ The snippet below is quick start only. For full DSL scenarios, see
 DSL complete guide: `dsl/README.md`.
 
 ```python
-from opencode.skill.dsl import skill, tool
+from skill.dsl import skill, tool
 
 @skill(name="calculator", when_to_use="math calculations", ttl=5)
 class CalculatorSkill:
@@ -136,8 +135,8 @@ class CalculatorSkill:
 
 ```python
 # main.py
-from opencode.skill.loaders import load_skills_from_s3
-from opencode.skill.manager import SkillRouter
+from loaders import load_skills_from_s3
+from services.manager import SkillRouter
 
 async def startup_event():
     # 1. Start Loader (Non-blocking background download)
@@ -156,7 +155,7 @@ async def startup_event():
 ### Runtime Routing
 
 ```python
-from opencode.skill.manager import SkillRouter, SkillManager
+from services.manager import SkillRouter, SkillManager
 
 async def chat_endpoint(user_message: str, session_id: str):
     
@@ -182,24 +181,16 @@ async def chat_endpoint(user_message: str, session_id: str):
 
 ## 5. Project Structure
 
-- `opencode/skill/`: Core package.
-  - `api.py`: FastAPI application entry point.
-  - `models.py`, `manager.py`, `search/`: Core logic and data models.
-- `scripts/`: Utility scripts for management and testing.
-  - `import_library_skills.py`: Import skills from `library/`.
-  - `demo_search.py`: Interactive search demo.
-- `tests/`: Test suite.
-  - `test_hybrid_search.py`: Quality verification script.
-- `docs/`: Design and planning documentation.
+- `services/`, `loaders/`, `search/`, `dsl/`: 核心逻辑。
+  - `main.py`: 后端应用入口。
+- `scripts/`: 管理和测试脚本。
+- `tests/`: 测试套件。
+- `docs/`: 设计和规划文档。
 
 ## 6. Running Scripts
 
-Since scripts are now in the `scripts/` package, run them as modules from the `backend/src` directory:
-
 ```bash
-# Import skills
-uv run python -m opencode.skill.scripts.import_library_skills
-
-# Run search demo
-uv run python -m opencode.skill.scripts.demo_search
+# 运行脚本
+uv run python scripts/import_library_skills.py
+uv run python scripts/demo_search.py
 ```

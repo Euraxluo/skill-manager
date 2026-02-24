@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { FolderPlus } from 'lucide-react';
 import { cn, formatDate } from '../../lib/utils';
 import { FileTree } from '../../components/FileTree';
@@ -50,10 +51,12 @@ export const LeftPanel = ({
     pendingChangeMap,
     latestVersion,
 }: LeftPanelProps) => {
+    const { t } = useTranslation();
+
     const formatHistoryVersion = (version: unknown) => {
         const raw = String(version ?? '').trim();
         if (!raw) return 'v1.0.0';
-        if (raw.toLowerCase() === 'draft') return 'Draft';
+        if (raw.toLowerCase() === 'draft') return t('common.draft');
         return /^v/i.test(raw) ? raw : `v${raw}`;
     };
 
@@ -68,7 +71,7 @@ export const LeftPanel = ({
                         leftPanel === 'files' ? "text-primary border-b-2 border-primary" : "text-text-muted hover:text-text"
                     )}
                 >
-                    FILES
+                    {t('leftPanel.files')}
                 </button>
                 <button
                     onClick={() => setLeftPanel('history')}
@@ -77,7 +80,7 @@ export const LeftPanel = ({
                         leftPanel === 'history' ? "text-primary border-b-2 border-primary" : "text-text-muted hover:text-text"
                     )}
                 >
-                    HISTORY
+                    {t('leftPanel.history')}
                 </button>
             </div>
 
@@ -92,7 +95,7 @@ export const LeftPanel = ({
                         pendingChangeMap={pendingChangeMap}
                     />
                     <div className="border-t border-border bg-[#0F1117] p-2 space-y-2 shrink-0 max-h-[45%] overflow-y-auto">
-                        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-widest">Blueprint templates</div>
+                        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-widest">{t('leftPanel.blueprintTemplates')}</div>
                         {TEMPLATE_PRESETS.map((preset) => {
                             const Icon = preset.icon;
                             return (
@@ -103,8 +106,8 @@ export const LeftPanel = ({
                                 >
                                     <Icon className="w-3.5 h-3.5 text-primary mt-0.5 shrink-0" />
                                     <div className="flex flex-col min-w-0">
-                                        <span className="text-[11px] font-semibold text-text">{preset.label}</span>
-                                        <span className="text-[10px] text-text-muted leading-snug">{preset.description}</span>
+                                        <span className="text-[11px] font-semibold text-text">{t(preset.label)}</span>
+                                        <span className="text-[10px] text-text-muted leading-snug">{t(preset.description)}</span>
                                     </div>
                                 </button>
                             );
@@ -115,7 +118,7 @@ export const LeftPanel = ({
                                 className="w-full flex items-center gap-1.5 text-[11px] text-purple-400 hover:text-purple-300 hover:bg-purple-500/10 py-1.5 px-2 rounded transition-colors"
                             >
                                 <FolderPlus className="w-3.5 h-3.5 shrink-0" />
-                                New File...
+                                {t('leftPanel.newFile')}
                             </button>
                             <label className="w-full flex items-center gap-1.5 text-[11px] text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 py-1.5 px-2 rounded transition-colors cursor-pointer">
                                 <input
@@ -127,12 +130,12 @@ export const LeftPanel = ({
                                 <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                                 </svg>
-                                Upload File...
+                                {t('leftPanel.uploadFile')}
                             </label>
                         </div>
                         {showNewFileForm && (
                             <div className="px-2 pb-2 space-y-1.5 border-t border-border pt-2">
-                                <label className="text-[10px] font-semibold text-text-muted uppercase">File Path</label>
+                                <label className="text-[10px] font-semibold text-text-muted uppercase">{t('leftPanel.filePath')}</label>
                                 <Input
                                     autoFocus
                                     type="text"
@@ -145,13 +148,13 @@ export const LeftPanel = ({
                                         onClick={handleCreateCustomFile}
                                         className="flex-1 bg-primary text-white py-1 rounded"
                                     >
-                                        Add
+                                        {t('common.add')}
                                     </button>
                                     <button
                                         onClick={() => setShowNewFileForm(false)}
                                         className="px-2 py-1 border border-border rounded text-text-muted hover:text-white"
                                     >
-                                        Cancel
+                                        {t('common.cancel')}
                                     </button>
                                 </div>
                             </div>
@@ -160,7 +163,7 @@ export const LeftPanel = ({
                 </div>
             ) : (
                 <div className="flex-1 overflow-y-auto p-4">
-                    <h3 className="text-sm font-semibold mb-4 text-text uppercase tracking-wide">Version History</h3>
+                    <h3 className="text-sm font-semibold mb-4 text-text uppercase tracking-wide">{t('leftPanel.versionHistory')}</h3>
                     <div className="space-y-4 border-l border-border ml-2 pl-4">
                         {history.map((item, idx) => {
                             const timestamp = item.timestamp || item.published_at || '';
@@ -180,7 +183,7 @@ export const LeftPanel = ({
                                         <span className="flex items-center gap-1.5">
                                             {isLatest && (
                                                 <span className="text-[9px] font-semibold uppercase tracking-wider text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded">
-                                                    Latest
+                                                    {t('leftPanel.latest')}
                                                 </span>
                                             )}
                                             <span className="text-[10px] text-text-muted">{formatDate(timestamp)}</span>
@@ -194,7 +197,7 @@ export const LeftPanel = ({
                                                 onClick={() => onViewVersion(String(item.version))}
                                                 className="text-[10px] text-text-muted hover:text-white hover:underline"
                                             >
-                                                View
+                                                {t('common.view')}
                                             </button>
                                         )}
                                         {onSwitchVersion && !isLatest && String(item.version ?? '').toLowerCase() !== 'draft' && (
@@ -203,7 +206,7 @@ export const LeftPanel = ({
                                                 onClick={() => onSwitchVersion(String(item.version))}
                                                 className="text-[10px] text-primary hover:underline"
                                             >
-                                                Switch
+                                                {t('common.switch')}
                                             </button>
                                         )}
                                     </div>

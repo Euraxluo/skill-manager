@@ -117,7 +117,7 @@ class LoaderConfig:
         loader = SplitBrainS3Loader(
             bucket_name=bucket_name,
             prefix=config.get('prefix', ''),
-            cache_dir=config.get('cache_dir', '/tmp/opencode_skills'),
+            cache_dir=config.get('cache_dir', '/tmp/skill_manager_skills'),
             cache_ttl_hours=config.get('cache_ttl_hours', 24),
             max_concurrent_downloads=config.get('max_concurrent_downloads', 10),
             endpoint_url=config.get('endpoint_url'),

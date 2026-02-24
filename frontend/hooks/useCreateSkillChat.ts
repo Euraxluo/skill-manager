@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Dispatch, SetStateAction } from 'react';
 import { YamlHelper } from '../lib/yamlHelper';
 import type { SkillFile } from '../types';
@@ -304,7 +305,7 @@ function summarizePendingChanges(
   return summaries.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-function buildContextMessage(snapshot: EditorSnapshot, pendingChanges: PendingChangeMap): string {
+function buildContextMessage(snapshot: EditorSnapshot, pendingChanges: PendingChangeMap, t: (key: string) => string): string {
   const baseWorkspace = buildWorkspaceFromSnapshot(snapshot);
   const workspace = applyPendingChangesToWorkspace(baseWorkspace, pendingChanges);
   const allPaths = Object.keys(workspace).sort();
@@ -314,8 +315,8 @@ function buildContextMessage(snapshot: EditorSnapshot, pendingChanges: PendingCh
     .map((path) => `### ${path}\n${workspace[path].slice(0, 8000)}`);
 
   return [
-    '当前编辑上下文（必须据此续写，不要重置用户已有内容）：',
-    '当用户询问「当前 skill 是做什么的」「当前技能」「当前内容」等时，必须仅根据下文的文件内容回答，不要依据对话历史中可能出现的旧内容或未应用的修改。',
+    t('rightPanel.contextTitle'),
+    t('rightPanel.contextGuidance'),
     `active_file: ${snapshot.activeFile || 'SKILL.md'}`,
     `all_files: ${allPaths.join(', ')}`,
     '',
@@ -354,10 +355,10 @@ function toModelMessage(message: ChatMessage): ModelMessage {
   };
 }
 
-async function chatWithOpenAI(messages: ModelMessage[]): Promise<{ content: string; toolCalls: ToolCall[] }> {
+async function chatWithOpenAI(messages: ModelMessage[], t: (key: string, options?: any) => string): Promise<{ content: string; toolCalls: ToolCall[] }> {
   const apiKey = String(import.meta.env.VITE_OPENAI_API_KEY || '').trim();
   if (!apiKey) {
-    throw new Error('缺少 VITE_OPENAI_API_KEY，无法从前端直连模型。');
+    throw new Error(t('rightPanel.apiKeyMissing'));
   }
 
   const response = await fetch(`${OPENAI_BASE_URL}/chat/completions`, {
@@ -377,13 +378,13 @@ async function chatWithOpenAI(messages: ModelMessage[]): Promise<{ content: stri
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `模型请求失败: ${response.status}`);
+    throw new Error(text || t('rightPanel.requestFailed', { status: response.status }));
   }
 
   const payload = (await response.json()) as ChatCompletionResponse;
   const choice = payload.choices?.[0]?.message;
   if (!choice) {
-    throw new Error('模型返回为空');
+    throw new Error(t('rightPanel.modelResponseEmpty'));
   }
 
   return {
@@ -413,6 +414,7 @@ export function useCreateSkillChat({
   setFiles,
   setFileContents,
 }: UseCreateSkillChatArgs) {
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pendingChanges, setPendingChanges] = useState<PendingChangeMap>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -537,12 +539,12 @@ export function useCreateSkillChat({
       try {
         for (let i = 0; i < 8; i += 1) {
           const modelMessages: ModelMessage[] = [
-            { role: 'system', content: CREATE_SKILL_SYSTEM_PROMPT },
-            { role: 'system', content: buildContextMessage(snapshot, nextPending) },
+            { role: 'system', content: t('rightPanel.systemPrompt') },
+            { role: 'system', content: buildContextMessage(snapshot, nextPending, t) },
             ...currentMessages.map(toModelMessage),
           ];
 
-          const completion = await chatWithOpenAI(modelMessages);
+          const completion = await chatWithOpenAI(modelMessages, t);
           const assistantMessage: ChatMessage = {
             id: generateId(),
             role: 'assistant',

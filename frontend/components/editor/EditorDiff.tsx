@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { DiffEditor } from '@monaco-editor/react';
 import { YamlHelper } from '../../lib/yamlHelper';
 import type { PendingChange } from '../../hooks/useCreateSkillChat';
@@ -29,6 +30,7 @@ export const EditorDiff = ({
     fileContents,
     pendingChange
 }: EditorDiffProps) => {
+    const { t } = useTranslation();
     const savedValue =
         activeFile === 'SKILL.md'
             ? (skill.files?.find((f: any) => f.path === 'SKILL.md')?.content || skill.instruction || '')
@@ -48,8 +50,8 @@ export const EditorDiff = ({
     const modifiedValue = normalizeForDiff(rawModified);
 
     const headerText = isPendingPreview
-        ? `Comparing: ${activeFile} (Current Draft vs Pending AI Change)`
-        : `Comparing: ${activeFile} (Saved vs Draft)`;
+        ? t('editor.comparingPending', { activeFile })
+        : t('editor.comparingSaved', { activeFile });
 
     return (
         <div className="w-full h-full">

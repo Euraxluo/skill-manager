@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { createDraftKey, useSkillStore } from '../store/useSkillStore';
@@ -6,6 +7,7 @@ import { SkillDefinition, SkillHistoryEntry, SkillFile } from '../types';
 import { YamlHelper } from '../lib/yamlHelper';
 
 export const useSkillData = () => {
+    const { t } = useTranslation();
     const { id } = useParams<{ id: string }>();
     const [searchParams, setSearchParams] = useSearchParams();
     const isNew = searchParams.get('new') === 'true';
@@ -89,19 +91,19 @@ export const useSkillData = () => {
                 // Only use default template for brand-new skill not yet saved (API 404)
                 if (!loadedSkill && isNew) {
                     const defaultYaml = YamlHelper.dump({
-                        name: 'untitled-skill',
+                        name: t('templates.untitledSkill'),
                         description: '',
                         when_to_use: '',
                         allowed_tools: [],
                         tags: [],
-                        author: 'me'
+                        author: t('common.me')
                     });
-                    const defaultMd = '# Untitled Skill\n\nDescribe your skill logic here.';
+                    const defaultMd = `# ${t('templates.untitledSkill')}\n\n${t('templates.describeLogic')}`;
                     const skillContent = YamlHelper.combineFrontmatter(defaultYaml, defaultMd);
 
                     loadedSkill = {
                         id: id,
-                        name: 'untitled-skill',
+                        name: t('templates.untitledSkill'),
                         version: '0.0.1',
                         description: '',
                         when_to_use: '',
@@ -116,7 +118,7 @@ export const useSkillData = () => {
                             language: 'markdown'
                         }],
                         tags: [],
-                        author: 'me',
+                        author: t('common.me'),
                         last_updated: new Date().toISOString(),
                         install_count: 0
                     };

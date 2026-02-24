@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { YamlHelper } from '../lib/yamlHelper';
 
 export const useQualityCheck = (
@@ -20,17 +21,18 @@ export const useQualityCheck = (
     // Calculate skill line count (确保mdContent是字符串)
     const skillLineCount = useMemo(() => (mdContent || '').split('\n').length, [mdContent]);
 
+    const { t } = useTranslation();
     // Define quality checks
     const qualityChecks = useMemo(() => {
         return [
-            { label: 'Metadata fields complete', pass: Boolean(parsedMetadata.name && parsedMetadata.description && parsedMetadata.when_to_use) },
-            { label: '"when_to_use" under 200 chars', pass: Boolean(parsedMetadata.when_to_use && parsedMetadata.when_to_use.length <= 200) },
-            { label: 'Allowed tools documented', pass: Array.isArray(parsedMetadata.allowed_tools) && parsedMetadata.allowed_tools.length > 0 },
-            { label: 'Instruction under 500 lines', pass: skillLineCount <= 500 },
-            { label: 'At least one reference file', pass: resourceStats.referenceCount > 0 },
-            { label: 'Reusable scripts or assets', pass: resourceStats.scriptCount + resourceStats.assetCount > 0 }
+            { label: t('rightPanel.metadataComplete'), pass: Boolean(parsedMetadata.name && parsedMetadata.description && parsedMetadata.when_to_use) },
+            { label: t('rightPanel.whenToUseLength'), pass: Boolean(parsedMetadata.when_to_use && parsedMetadata.when_to_use.length <= 200) },
+            { label: t('rightPanel.toolsDocumented'), pass: Array.isArray(parsedMetadata.allowed_tools) && parsedMetadata.allowed_tools.length > 0 },
+            { label: t('rightPanel.instructionLength'), pass: skillLineCount <= 500 },
+            { label: t('rightPanel.atLeastOneReference'), pass: resourceStats.referenceCount > 0 },
+            { label: t('rightPanel.reusableScripts'), pass: resourceStats.scriptCount + resourceStats.assetCount > 0 }
         ];
-    }, [parsedMetadata, resourceStats, skillLineCount]);
+    }, [parsedMetadata, resourceStats, skillLineCount, t]);
 
     // Calculate quality score
     const qualityScore = useMemo(() => {

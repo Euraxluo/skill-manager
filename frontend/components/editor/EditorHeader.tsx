@@ -1,9 +1,11 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Save, Upload } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { SkillDefinition } from '../../types';
+import { LanguageSwitcher } from '../../components/ui/LanguageSwitcher';
 
 interface EditorHeaderProps {
     skill: SkillDefinition;
@@ -22,6 +24,7 @@ export const EditorHeader = ({
     isDraft,
     onPublishClick,
 }: EditorHeaderProps) => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const scope = skill.namespace || skill.author || 'local';
     const displayVersion = isDraft ? 'Draft' : skill.version;
@@ -42,7 +45,7 @@ export const EditorHeader = ({
                     <ArrowLeft className="w-4 h-4" />
                 </button>
                 <div className="flex flex-col leading-tight min-w-0">
-                        <span className="font-mono text-[10px] sm:text-xs text-text-muted">
+                    <span className="font-mono text-[10px] sm:text-xs text-text-muted">
                         {scope} / {formatVersion(displayVersion)}
                         {isDraft && <Badge variant="warning" className="ml-1.5 text-[9px]">DRAFT</Badge>}
                     </span>
@@ -57,10 +60,10 @@ export const EditorHeader = ({
                     loading={isSaving}
                     variant="primary"
                     size="sm"
-                    title="Save"
+                    title={t('common.save')}
                 >
                     <Save className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Save</span>
+                    <span className="hidden sm:inline">{isSaving ? t('common.loading') : t('common.save')}</span>
                 </Button>
                 {onPublishClick && (
                     <Button
@@ -68,12 +71,15 @@ export const EditorHeader = ({
                         variant="secondary"
                         size="sm"
                         className="border border-primary/50 text-primary hover:bg-primary/10"
-                        title="Publish"
+                        title={t('common.publish')}
                     >
                         <Upload className="w-3.5 h-3.5 shrink-0" />
-                        <span className="hidden sm:inline">Publish</span>
+                        <span className="hidden sm:inline">{t('common.publish')}</span>
                     </Button>
                 )}
+                <div className="ml-1 sm:ml-2">
+                    <LanguageSwitcher />
+                </div>
             </div>
         </header>
     );

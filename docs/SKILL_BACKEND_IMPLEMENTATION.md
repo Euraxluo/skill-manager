@@ -1,6 +1,6 @@
 # Skill Management Center 后端实现文档
 
-本文档详细描述了 OpenCode Skill Platform 的后端架构设计与实现细节。该平台旨在提供一个健壮的、基于对象存储（OSS）的无服务器数据库架构，用于管理、发现和执行 AI 技能。
+本文档详细描述了 Skill Manager Skill Platform 的后端架构设计与实现细节。该平台旨在提供一个健壮的、基于对象存储（OSS）的无服务器数据库架构，用于管理、发现和执行 AI 技能。
 
 ## 目录
 
@@ -54,7 +54,7 @@
 
 ### 1.1 平台介绍
 
-OpenCode Skill Platform 是现有 `opencode.skill` 后端的扩展与升级。其核心目标是提供一个对开发者友好、高性能且易于维护的技能管理中心。
+Skill Manager Skill Platform 是现有 `skill-manager` 后端的扩展与升级。其核心目标是提供一个对开发者友好、高性能且易于维护的技能管理中心。
 
 **主要功能：**
 *   **可视化管理**：提供用于管理、编辑和发现技能的前端界面支持。
@@ -2312,7 +2312,7 @@ async def publish_skill(...):
 
 ## 结语
 
-本文档详细描述了 OpenCode Skill Platform 后端的完整架构设计与实现细节。该架构通过 **OSS-Only** 设计、**LSM-Tree** 思想和 **Split-Brain Loading** 策略，实现了：
+本文档详细描述了 Skill Manager Skill Platform 后端的完整架构设计与实现细节。该架构通过 **OSS-Only** 设计、**LSM-Tree** 思想和 **Split-Brain Loading** 策略，实现了：
 
 ✅ **高性能**：启动 < 2s，查询 < 50ms，完全内存操作  
 ✅ **高并发**：Append-Only 写入，零锁设计  

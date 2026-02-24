@@ -222,7 +222,7 @@ class SplitBrainS3Loader:
         self,
         bucket_name: str,
         prefix: str = "",
-        cache_dir: str = "/tmp/opencode_skills",
+        cache_dir: str = "/tmp/skill_manager_skills",
         # NOTE:
         # `cache_ttl_hours` is reserved for upper-layer context/session lifecycle policies.
         # It is intentionally NOT used to evict local skill cache files in this loader.

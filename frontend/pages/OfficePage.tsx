@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useEffect, Suspense, memo, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { useOfficeStore, useResolvedLanguage } from "../store/useOfficeStore";
 import { getDocumentType } from "../utils/office/utils";
@@ -298,8 +299,9 @@ function OfficePageContent() {
 }
 
 export function OfficePage() {
+    const { t } = useTranslation();
     return (
-        <Suspense fallback={<div>Loading...</div>}>
+        <Suspense fallback={<div>{t('common.loading')}</div>}>
             <OfficePageContent />
         </Suspense>
     );

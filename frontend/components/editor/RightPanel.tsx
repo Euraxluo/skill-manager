@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { MessageSquare, ChevronRight, CheckCircle2, AlertTriangle, FolderOpen, Send, ChevronDown, ChevronUp } from 'lucide-react';
@@ -70,6 +71,7 @@ export const RightPanel = ({
     updateMetadataField,
     onPreviewPendingChange
 }: RightPanelProps) => {
+    const { t } = useTranslation();
     const [chatInput, setChatInput] = useState('');
     const [pendingSectionCollapsed, setPendingSectionCollapsed] = useState(true);
     const messagesContainerRef = useRef<HTMLDivElement>(null);
@@ -132,174 +134,174 @@ export const RightPanel = ({
                     hasAnswerArea ? 'flex-[1_1_50%] max-h-[70%] min-h-0' : 'flex-shrink-0'
                 )}
             >
-            {/* Create-Skill Agent Chat */}
-            <div className="p-4 border-b border-border bg-gradient-to-b from-purple-900/10 to-transparent flex-shrink-0">
-                <div className="flex items-center gap-2 mb-3">
-                    <MessageSquare className="w-4 h-4 text-purple-400" />
-                    <span className="text-sm font-semibold text-white">Create Skill</span>
-                    {!!messages.length && (
+                {/* Create-Skill Agent Chat */}
+                <div className="p-4 border-b border-border bg-gradient-to-b from-purple-900/10 to-transparent flex-shrink-0">
+                    <div className="flex items-center gap-2 mb-3">
+                        <MessageSquare className="w-4 h-4 text-purple-400" />
+                        <span className="text-sm font-semibold text-white">{t('rightPanel.createSkill')}</span>
+                        {!!messages.length && (
+                            <button
+                                type="button"
+                                onClick={clearConversation}
+                                className="ml-auto text-[10px] text-text-muted hover:text-white"
+                            >
+                                {t('rightPanel.clearConversation')}
+                            </button>
+                        )}
+                    </div>
+                    <p className="text-[10px] text-text-muted mb-2">
+                        {t('rightPanel.chatHint')}
+                    </p>
+                    <div className="flex gap-2">
+                        <Textarea
+                            rows={2}
+                            placeholder={t('rightPanel.chatPlaceholder')}
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
+                            className="resize-none text-xs flex-1"
+                        />
                         <button
                             type="button"
-                            onClick={clearConversation}
-                            className="ml-auto text-[10px] text-text-muted hover:text-white"
+                            onClick={handleSend}
+                            disabled={isLoading || !chatInput.trim()}
+                            title={t('rightPanel.sendTitle')}
+                            className={cn(
+                                'shrink-0 self-end p-2 rounded-md transition-colors',
+                                isLoading || !chatInput.trim()
+                                    ? 'bg-purple-600/50 text-white/70 cursor-not-allowed'
+                                    : 'bg-purple-600 hover:bg-purple-500 text-white'
+                            )}
                         >
-                            清空对话
+                            <Send className="w-4 h-4" />
                         </button>
+                    </div>
+                    {streamError && (
+                        <div className="mt-2 text-[10px] text-red-400 bg-red-500/10 border border-red-500/30 rounded p-2">
+                            {streamError}
+                        </div>
                     )}
                 </div>
-                <p className="text-[10px] text-text-muted mb-2">
-                    简短描述即可，AI 会自动生成完整 SKILL.md（无需写全内容）。
-                </p>
-                <div className="flex gap-2">
-                    <Textarea
-                        rows={2}
-                        placeholder="e.g. 翻译成英文、搜索 GitHub 并总结、处理 CSV 生成图表"
-                        value={chatInput}
-                        onChange={(e) => setChatInput(e.target.value)}
-                        className="resize-none text-xs flex-1"
-                    />
-                    <button
-                        type="button"
-                        onClick={handleSend}
-                        disabled={isLoading || !chatInput.trim()}
-                        title="发送（仅点击按钮）"
-                        className={cn(
-                            'shrink-0 self-end p-2 rounded-md transition-colors',
-                            isLoading || !chatInput.trim()
-                                ? 'bg-purple-600/50 text-white/70 cursor-not-allowed'
-                                : 'bg-purple-600 hover:bg-purple-500 text-white'
-                        )}
+
+                {/* Chat messages (scrollable) + wave when AI is outputting — hidden only when 待应用改动 is expanded (and has content); after apply, no pending → show conversation again */}
+                {(!!messages.length || isLoading) && (pendingSectionCollapsed || !hasPendingChanges) && (
+                    <div
+                        ref={messagesContainerRef}
+                        className="flex-1 min-h-[80px] overflow-y-auto px-2 py-1.5 space-y-1 border-b border-border flex flex-col"
                     >
-                        <Send className="w-4 h-4" />
-                    </button>
-                </div>
-                {streamError && (
-                    <div className="mt-2 text-[10px] text-red-400 bg-red-500/10 border border-red-500/30 rounded p-2">
-                        {streamError}
+                        {messages
+                            .filter((m) => {
+                                if (m.role === 'user' || m.role === 'assistant') return !!String(m.content ?? '').trim();
+                                return true;
+                            })
+                            .map((m) => (
+                                <div
+                                    key={m.id}
+                                    className={cn(
+                                        'text-[11px] rounded px-2 py-1.5 flex-shrink-0 leading-snug',
+                                        m.role === 'user' && 'bg-purple-500/15 text-right ml-8',
+                                        m.role === 'assistant' && 'bg-surface border border-border text-left mr-4',
+                                        (m.role === 'tool' || m.role === 'system') && 'bg-black/20 text-text-muted text-left py-1'
+                                    )}
+                                >
+                                    {m.role === 'user' && <div className="whitespace-pre-wrap break-words">{m.content}</div>}
+                                    {m.role === 'assistant' && (
+                                        <div className="break-words [&_*]:text-[11px]">
+                                            <ReactMarkdown remarkPlugins={[remarkGfm]} components={assistantMarkdownComponents}>
+                                                {m.content}
+                                            </ReactMarkdown>
+                                        </div>
+                                    )}
+                                    {m.role === 'tool' && (
+                                        <div className="font-mono text-[10px]">
+                                            {m.name ? `Tool: ${m.name}` : t('rightPanel.toolOutput')}
+                                            <span className="opacity-70 ml-1">{t('rightPanel.seeConsole')}</span>
+                                        </div>
+                                    )}
+                                    {m.role === 'system' && (
+                                        <div className="text-[10px] opacity-80">{t('rightPanel.systemContext')} {t('rightPanel.seeConsole')}</div>
+                                    )}
+                                </div>
+                            ))}
+                        {isLoading && (
+                            <div className="flex-shrink-0 flex items-center gap-1.5 py-2 text-[11px] text-text-muted">
+                                <span className="inline-flex gap-0.5">
+                                    {[0, 1, 2, 3, 4].map((i) => (
+                                        <span
+                                            key={i}
+                                            className="w-1 h-3 bg-purple-400/60 rounded-full animate-pulse"
+                                            style={{ animationDelay: `${i * 0.1}s` }}
+                                        />
+                                    ))}
+                                </span>
+                                <span>{t('rightPanel.aiOutputting')}</span>
+                            </div>
+                        )}
                     </div>
                 )}
-            </div>
 
-            {/* Chat messages (scrollable) + wave when AI is outputting — hidden only when 待应用改动 is expanded (and has content); after apply, no pending → show conversation again */}
-            {(!!messages.length || isLoading) && (pendingSectionCollapsed || !hasPendingChanges) && (
-                <div
-                    ref={messagesContainerRef}
-                    className="flex-1 min-h-[80px] overflow-y-auto px-2 py-1.5 space-y-1 border-b border-border flex flex-col"
-                >
-                    {messages
-                        .filter((m) => {
-                            if (m.role === 'user' || m.role === 'assistant') return !!String(m.content ?? '').trim();
-                            return true;
-                        })
-                        .map((m) => (
-                            <div
-                                key={m.id}
-                                className={cn(
-                                    'text-[11px] rounded px-2 py-1.5 flex-shrink-0 leading-snug',
-                                    m.role === 'user' && 'bg-purple-500/15 text-right ml-8',
-                                    m.role === 'assistant' && 'bg-surface border border-border text-left mr-4',
-                                    (m.role === 'tool' || m.role === 'system') && 'bg-black/20 text-text-muted text-left py-1'
-                                )}
-                            >
-                                {m.role === 'user' && <div className="whitespace-pre-wrap break-words">{m.content}</div>}
-                                {m.role === 'assistant' && (
-                                    <div className="break-words [&_*]:text-[11px]">
-                                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={assistantMarkdownComponents}>
-                                            {m.content}
-                                        </ReactMarkdown>
-                                    </div>
-                                )}
-                                {m.role === 'tool' && (
-                                    <div className="font-mono text-[10px]">
-                                        {m.name ? `Tool: ${m.name}` : 'Tool 输出'}
-                                        <span className="opacity-70 ml-1">(详见 console)</span>
-                                    </div>
-                                )}
-                                {m.role === 'system' && (
-                                    <div className="text-[10px] opacity-80">System context (详见 console)</div>
-                                )}
+                {/* Pending changes + Apply (collapsible) */}
+                {hasPendingChanges && (
+                    <div className={cn('border-b border-border flex flex-col min-h-0', !pendingSectionCollapsed && 'flex-1')}>
+                        <button
+                            type="button"
+                            onClick={() => setPendingSectionCollapsed((c) => !c)}
+                            className="w-full p-3 flex items-center justify-between gap-2 hover:bg-white/5 transition-colors text-left flex-shrink-0"
+                        >
+                            <div className="flex items-center gap-2">
+                                <FolderOpen className="w-3.5 h-3.5 text-purple-400" />
+                                <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">{t('rightPanel.pendingChanges')}</span>
+                                <span className="text-[10px] text-text-muted">({pendingChanges.length})</span>
                             </div>
-                        ))}
-                    {isLoading && (
-                        <div className="flex-shrink-0 flex items-center gap-1.5 py-2 text-[11px] text-text-muted">
-                            <span className="inline-flex gap-0.5">
-                                {[0, 1, 2, 3, 4].map((i) => (
-                                    <span
-                                        key={i}
-                                        className="w-1 h-3 bg-purple-400/60 rounded-full animate-pulse"
-                                        style={{ animationDelay: `${i * 0.1}s` }}
-                                    />
-                                ))}
-                            </span>
-                            <span>AI 正在输出...</span>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* Pending changes + Apply (collapsible) */}
-            {hasPendingChanges && (
-                <div className={cn('border-b border-border flex flex-col min-h-0', !pendingSectionCollapsed && 'flex-1')}>
-                    <button
-                        type="button"
-                        onClick={() => setPendingSectionCollapsed((c) => !c)}
-                        className="w-full p-3 flex items-center justify-between gap-2 hover:bg-white/5 transition-colors text-left flex-shrink-0"
-                    >
-                        <div className="flex items-center gap-2">
-                            <FolderOpen className="w-3.5 h-3.5 text-purple-400" />
-                            <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">待应用改动</span>
-                            <span className="text-[10px] text-text-muted">({pendingChanges.length})</span>
-                        </div>
-                        {pendingSectionCollapsed ? (
-                            <ChevronDown className="w-4 h-4 text-text-muted" />
-                        ) : (
-                            <ChevronUp className="w-4 h-4 text-text-muted" />
-                        )}
-                    </button>
-                    {!pendingSectionCollapsed && (
-                        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-0">
-                            <div className="flex items-center justify-end gap-2 mb-2">
-                                <button
-                                    type="button"
-                                    onClick={discardPendingChanges}
-                                    className="text-[10px] text-text-muted hover:text-white"
-                                >
-                                    丢弃
-                                </button>
-                            </div>
-                            {!!onPreviewPendingChange && (
-                                <p className="text-[10px] text-text-muted mb-2">点击文件可在 Diff 中预览应用前后变化。</p>
+                            {pendingSectionCollapsed ? (
+                                <ChevronDown className="w-4 h-4 text-text-muted" />
+                            ) : (
+                                <ChevronUp className="w-4 h-4 text-text-muted" />
                             )}
-                            <ul className="text-[11px] text-text-muted space-y-1 mb-2">
-                                {pendingChanges.map((change) => (
-                                    <li
-                                        key={change.path}
-                                        className={cn(
-                                            'flex items-center gap-2 rounded',
-                                            onPreviewPendingChange && 'cursor-pointer hover:bg-surface/60 px-1 py-0.5'
-                                        )}
-                                        onClick={() => onPreviewPendingChange?.(change.path)}
+                        </button>
+                        {!pendingSectionCollapsed && (
+                            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-0">
+                                <div className="flex items-center justify-end gap-2 mb-2">
+                                    <button
+                                        type="button"
+                                        onClick={discardPendingChanges}
+                                        className="text-[10px] text-text-muted hover:text-white"
                                     >
-                                        <span className={cn('px-1.5 py-0.5 rounded border text-[10px] font-semibold', statusBadgeClass(change.status))}>
-                                            {statusLabel(change.status)}
-                                        </span>
-                                        <span className="font-mono truncate flex-1" title={change.path}>{change.path}</span>
-                                        <span className="text-[10px] text-green-300">+{change.addedLines}</span>
-                                        <span className="text-[10px] text-red-300">-{change.deletedLines}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                            <Button
-                                onClick={applyPendingChangesToSkill}
-                                variant="primary"
-                                className="w-full bg-purple-600 hover:bg-purple-500 text-xs"
-                            >
-                                应用改动到当前 Skill
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            )}
+                                        {t('common.discard')}
+                                    </button>
+                                </div>
+                                {!!onPreviewPendingChange && (
+                                    <p className="text-[10px] text-text-muted mb-2">{t('rightPanel.previewDiffHint')}</p>
+                                )}
+                                <ul className="text-[11px] text-text-muted space-y-1 mb-2">
+                                    {pendingChanges.map((change) => (
+                                        <li
+                                            key={change.path}
+                                            className={cn(
+                                                'flex items-center gap-2 rounded',
+                                                onPreviewPendingChange && 'cursor-pointer hover:bg-surface/60 px-1 py-0.5'
+                                            )}
+                                            onClick={() => onPreviewPendingChange?.(change.path)}
+                                        >
+                                            <span className={cn('px-1.5 py-0.5 rounded border text-[10px] font-semibold', statusBadgeClass(change.status))}>
+                                                {statusLabel(change.status)}
+                                            </span>
+                                            <span className="font-mono truncate flex-1" title={change.path}>{change.path}</span>
+                                            <span className="text-[10px] text-green-300">+{change.addedLines}</span>
+                                            <span className="text-[10px] text-red-300">-{change.deletedLines}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Button
+                                    onClick={applyPendingChangesToSkill}
+                                    variant="primary"
+                                    className="w-full bg-purple-600 hover:bg-purple-500 text-xs"
+                                >
+                                    {t('rightPanel.applyChanges')}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
 
             </div>
 
@@ -307,14 +309,14 @@ export const RightPanel = ({
             <div className={cn('min-h-0 overflow-y-auto p-3 space-y-4', hasAnswerArea ? 'flex-[1_1_50%]' : 'flex-1')}>
                 {/* Quick Inputs */}
                 <div className="space-y-2">
-                    <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Quick Metadata</h3>
+                    <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">{t('rightPanel.quickMetadata')}</h3>
                     <div>
-                        <label className="text-[10px] text-text-muted block mb-0.5">When To Use</label>
+                        <label className="text-[10px] text-text-muted block mb-0.5">{t('rightPanel.whenToUse')}</label>
                         <Textarea
                             rows={3}
                             value={parsedMetadata.when_to_use || ''}
                             onChange={(e) => updateMetadataField('when_to_use', e.target.value)}
-                            placeholder="Critical for router matching..."
+                            placeholder={t('rightPanel.whenToUsePlaceholder')}
                         />
                     </div>
                 </div>
@@ -322,13 +324,13 @@ export const RightPanel = ({
                 {/* Tool binder */}
                 <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Bound Tools</h3>
+                        <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">{t('rightPanel.boundTools')}</h3>
                         <span className="text-[10px] bg-primary/20 text-primary px-1.5 rounded-full">{currentParsedTools.length}</span>
                     </div>
                     <div className="relative">
                         <SearchInput
                             type="text"
-                            placeholder="Find MCP tools..."
+                            placeholder={t('rightPanel.findMcpTools')}
                             value={toolSearch}
                             onChange={(e) => setToolSearch(e.target.value)}
                         />
@@ -346,7 +348,7 @@ export const RightPanel = ({
                 {/* Quality checklist */}
                 <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] font-semibold text-text-muted uppercase">
-                        <span>Quality Checklist</span>
+                        <span>{t('rightPanel.qualityChecklist')}</span>
                         <span>{qualityScore}%</span>
                     </div>
                     <div className="bg-black/20 border border-border rounded-lg p-2 space-y-1.5">
@@ -357,7 +359,7 @@ export const RightPanel = ({
                                 ) : (
                                     <AlertTriangle className="w-3 h-3 text-yellow-400 mt-0.5 shrink-0" />
                                 )}
-                                <span className={cn(check.pass ? 'text-text-muted' : 'text-yellow-100')}>{check.label}</span>
+                                <span className={cn(check.pass ? 'text-text-muted' : 'text-yellow-100')}>{t(`quality.${check.label}`, check.label)}</span>
                             </div>
                         ))}
                     </div>
@@ -365,33 +367,33 @@ export const RightPanel = ({
 
                 {/* Asset stats */}
                 <div className="space-y-1.5">
-                    <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Skill Assets</h3>
+                    <h3 className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">{t('rightPanel.skillAssets')}</h3>
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                         <div className="bg-black/20 border border-border rounded-md p-1.5">
                             <div className="text-base font-mono text-white">{resourceStats.referenceCount}</div>
-                            <div className="text-[10px] text-text-muted uppercase">References</div>
+                            <div className="text-[10px] text-text-muted uppercase">{t('rightPanel.references')}</div>
                         </div>
                         <div className="bg-black/20 border border-border rounded-md p-1.5">
                             <div className="text-base font-mono text-white">{resourceStats.scriptCount}</div>
-                            <div className="text-[10px] text-text-muted uppercase">Scripts</div>
+                            <div className="text-[10px] text-text-muted uppercase">{t('rightPanel.scripts')}</div>
                         </div>
                         <div className="bg-black/20 border border-border rounded-md p-1.5">
                             <div className="text-base font-mono text-white">{resourceStats.assetCount}</div>
-                            <div className="text-[10px] text-text-muted uppercase">Assets</div>
+                            <div className="text-[10px] text-text-muted uppercase">{t('rightPanel.assets')}</div>
                         </div>
                     </div>
                 </div>
 
                 {/* Lifecycle playbook */}
                 <div className="space-y-2">
-                    <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Creation Playbook</h3>
+                    <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">{t('rightPanel.creationPlaybook')}</h3>
                     <div className="space-y-2">
                         {LIFECYCLE_STEPS.map((step) => (
                             <div key={step.title} className="border border-border rounded-md p-2 bg-black/10 flex items-start gap-2">
                                 <ChevronRight className="w-3 h-3 mt-1 text-text-muted" />
                                 <div>
-                                    <p className="text-[11px] font-semibold text-text">{step.title}</p>
-                                    <p className="text-[10px] text-text-muted leading-snug">{step.detail}</p>
+                                    <p className="text-[11px] font-semibold text-text">{t(step.title)}</p>
+                                    <p className="text-[10px] text-text-muted leading-snug">{t(step.detail)}</p>
                                 </div>
                             </div>
                         ))}

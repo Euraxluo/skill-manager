@@ -374,7 +374,7 @@ async def list_skills_in_namespace(namespace: str, limit: int = 20) -> dict:
 
 # 2. Setup FastAPI App with Lifespan
 app = FastAPI(
-    title="OpenCode Skill Backend (Unified)",
+    title="Skill Manager Backend (Unified)",
     version="1.0.0",
     lifespan=lifespan
 )

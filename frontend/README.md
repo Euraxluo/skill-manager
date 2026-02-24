@@ -69,7 +69,7 @@ MinIO 控制台：http://localhost:9001
 cd ../  # 到 skill 目录
 
 # 确保有 .env.local 文件配置了 S3 信息
-python -m opencode.skill.main
+uv run main.py
 ```
 
 后端API：http://localhost:8000

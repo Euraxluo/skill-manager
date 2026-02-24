@@ -9,7 +9,7 @@ The system relies on S3 for data persistence, using a "Split-Brain" loading stra
 
 ## 2. Implemented Components
 
-All core Python files are located in `backend/src/opencode/skill/`.
+All core Python files are located in `backend/src/skill-manager/`.
 
 | Component | File | Description |
 |-----------|------|-------------|
@@ -26,7 +26,7 @@ All core Python files are located in `backend/src/opencode/skill/`.
 The code is functional and unit-tested via the integration script, though network restrictions prevented full E2E verification in the agent environment.
 
 ### Service Entry Point
-**File**: `backend/src/opencode/skill/main.py`
+**File**: `backend/src/skill-manager/main.py`
 
 Run the skill backend standalone:
 ```bash
@@ -38,7 +38,7 @@ export AWS_SECRET_ACCESS_KEY=password
 export NO_PROXY=localhost,127.0.0.1
 
 # Run via uvicorn
-uvicorn opencode.skill.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn skill-manager.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 The code is functional and unit-tested via the integration script, though network restrictions prevented full E2E verification in the agent environment.
@@ -71,7 +71,7 @@ For the next AI assistant taking over, here are the immediate next steps:
     *   **Reference**: See "Journal Compaction" section in `SKILL_BACKEND_IMPLEMENTATION.md`.
 
 2.  **API Integration**
-    *   Mount `opencode.skill.api.router` in the main FastAPI application (`server.py` or equivalent).
+    *   Mount `skill-manager.api.router` in the main FastAPI application (`server.py` or equivalent).
     *   Add authentication dependencies to the router if needed.
 
 3.  **Frontend Integration**
@@ -82,6 +82,6 @@ For the next AI assistant taking over, here are the immediate next steps:
     *   Implement `GET /skills/{id}/versions` (List historical versions from S3 prefix).
 
 ## 5. Development Notes
-- **Imports**: Be careful with relative imports. `opencode` is a package.
+- **Imports**: Be careful with relative imports. `skill` is a package.
 - **Boto3**: The `SplitBrainS3Loader` requires `endpoint_url` passed explicitly to `session_kwargs`, which is already fixed in the current code (Step 169).
 - **Concurrency**: The loader uses `asyncio.Semaphore` to limit S3 connections.

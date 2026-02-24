@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import Editor from '@monaco-editor/react';
 import { FileCategory } from '../../types';
@@ -31,6 +32,7 @@ export const PreviewArea = ({
     fileContents,
     handleOpenOffice
 }: PreviewAreaProps) => {
+    const { t } = useTranslation();
     const isMarkdownFile =
         activeFileCategory === 'markdown' ||
         activeFileLanguage === 'markdown' ||
@@ -57,11 +59,6 @@ export const PreviewArea = ({
 
         const onWheel = (e: WheelEvent) => {
             if (e.ctrlKey || e.metaKey) {
-                // Allow browser zoom if ctrl/cmd is pressed, or prevent it? 
-                // User said "zooming the image triggers page zoom", usually checking e.deltaY is enough for pinch-zoom on trackpad?
-                // Actually, standard pinch-to-zoom on trackpad sends Ctrl+Wheel events on some browsers.
-                // But usually standard mouse wheel just scrolls.
-                // To zoom image, we usually just want to capture wheel events.
                 e.preventDefault();
                 e.stopPropagation();
             } else {
@@ -70,13 +67,7 @@ export const PreviewArea = ({
             }
 
             const scaleSensitivity = 0.1;
-            // Check deltaY. For trackpad pinch, browsers behave differently, but generally deltaY is the main indicator.
             const delta = e.deltaY > 0 ? -scaleSensitivity : scaleSensitivity;
-
-            // We need to use functional update for setScale because this closure might have stale state
-            // However, scale is in dependency array? No, adding scale to dependency array of useEffect 
-            // would cause re-binding listener on every zoom, which is fine but maybe slight perf hit.
-            // Better to use functional update setScale(s => ...)
 
             setScale(s => {
                 const newScale = Math.max(0.1, Math.min(5, s + delta));
@@ -198,21 +189,21 @@ export const PreviewArea = ({
                             <button
                                 onClick={handleZoomIn}
                                 className="px-2 py-1 bg-[#0d1117] border border-[#30363d] rounded hover:bg-[#161b22] flex items-center justify-center"
-                                title="Zoom In"
+                                title={t('editor.zoomIn')}
                             >
                                 <Plus className="w-4 h-4 text-[#8b949e]" />
                             </button>
                             <button
                                 onClick={handleZoomOut}
                                 className="px-2 py-1 bg-[#0d1117] border border-[#30363d] rounded hover:bg-[#161b22] flex items-center justify-center"
-                                title="Zoom Out"
+                                title={t('editor.zoomOut')}
                             >
                                 <Minus className="w-4 h-4 text-[#8b949e]" />
                             </button>
                             <button
                                 onClick={handleReset}
                                 className="px-2 py-1 bg-[#0d1117] border border-[#30363d] rounded hover:bg-[#161b22] flex items-center justify-center"
-                                title="Reset"
+                                title={t('editor.reset')}
                             >
                                 <RotateCcw className="w-3 h-3 text-[#8b949e]" />
                             </button>
@@ -223,7 +214,7 @@ export const PreviewArea = ({
                             >
                                 <Download className="w-3 h-3" />
                             </a>
-                            <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">Image</span>
+                            <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">{t('editor.image')}</span>
                         </div>
                     </div>
 
@@ -263,7 +254,7 @@ export const PreviewArea = ({
                                 <Download className="w-3 h-3" />
                             </a>
                             <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">
-                                {activeFile.match(/\.(mp4|webm|mov)$/i) ? 'Video' : 'Audio'}
+                                {activeFile.match(/\.(mp4|webm|mov)$/i) ? t('editor.video') : t('editor.audio')}
                             </span>
                         </div>
                     </div>
@@ -321,7 +312,7 @@ export const PreviewArea = ({
                                 <Download className="w-3 h-3" />
                             </button>
                             <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">
-                                Read Only
+                                {t('editor.readOnly')}
                             </span>
                         </div>
                     </div>
@@ -331,19 +322,19 @@ export const PreviewArea = ({
                 </div>
             ) : activeFileCategory === 'binary' ? (
                 <div className="bg-surface rounded-lg p-6 border border-border m-8">
-                    <div className="text-xs text-text-muted mb-3 font-mono uppercase">Preview not available</div>
+                    <div className="text-xs text-text-muted mb-3 font-mono uppercase">{t('editor.previewNotAvailable')}</div>
                     <p className="text-sm text-text-muted">
-                        Binary files cannot be previewed.
+                        {t('editor.binaryCannotPreview')}
                         <br />
-                        Current file: <span className="text-primary font-mono">{activeFile}</span>
+                        {t('editor.currentFile')}: <span className="text-primary font-mono">{activeFile}</span>
                     </p>
                 </div>
             ) : (
                 // Fallback to Code Read-Only Preview
                 <div className="w-full h-full flex flex-col">
-                    <div className="px-4 py-2 border-b border-[#30363d] bg-[#161b22] flex justify-between items-center text-xs text-[#8b949e]">
+                    <div className="px-4 py-2 border-t border-[#30363d] bg-[#161b22] flex justify-between items-center text-xs text-[#8b949e]">
                         <span className="font-mono">{activeFile}</span>
-                        <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">Read Only</span>
+                        <span className="px-2 py-0.5 bg-[#0d1117] border border-[#30363d] rounded text-[10px] uppercase tracking-wide">{t('editor.readOnly')}</span>
                     </div>
                     <Editor
                         height="100%"

@@ -1,5 +1,5 @@
-
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import Papa from 'papaparse';
 import {
     DataSheetGrid,
@@ -125,12 +125,13 @@ export const CsvEditor: React.FC<CsvEditorProps> = ({ content, readOnly = false,
         }
     }, [onChange]);
 
+    const { t } = useTranslation();
     if (loading) {
-        return <div className="w-full h-full p-4 text-text-muted flex items-center justify-center">Loading CSV...</div>;
+        return <div className="w-full h-full p-4 text-text-muted flex items-center justify-center">{t('editor.loadingCsv')}</div>;
     }
 
     if (!data.length) {
-        return <div className="w-full h-full p-4 text-text-muted flex items-center justify-center">Empty CSV or failed to parse.</div>;
+        return <div className="w-full h-full p-4 text-text-muted flex items-center justify-center">{t('editor.emptyCsv')}</div>;
     }
 
     return (

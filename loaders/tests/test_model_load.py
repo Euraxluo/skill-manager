@@ -15,13 +15,12 @@ def test_model_loading():
 
     # Path relative to where we run this script
     # Assuming running from project root or similar, adjust as needed or use a known location
-    # For now, let's look for it relative to backend/src/opencode/skill/search/model if possible
+    # For now, let's look for it relative to search/model if possible
     # Or just skip if model not found
     
     # Try multiple possible locations
     possible_paths = [
         "search/model",
-        "backend/src/opencode/skill/search/model",
         "../search/model"
     ]
     

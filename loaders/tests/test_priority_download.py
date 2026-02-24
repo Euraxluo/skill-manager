@@ -58,7 +58,7 @@ async def test_priority_queue():
     loader = S3SkillLoader(
         bucket_name=bucket_name,
         prefix=prefix,
-        cache_dir="/tmp/opencode_skills_priority_test",
+        cache_dir="/tmp/skill_manager_skills_priority_test",
         max_concurrent_downloads=3,
         endpoint_url=endpoint_url,
         aws_access_key_id=aws_access_key_id,
@@ -149,7 +149,7 @@ async def test_urgent_vs_background():
     loader = S3SkillLoader(
         bucket_name=bucket_name,
         prefix=prefix,
-        cache_dir="/tmp/opencode_skills_urgent_test",
+        cache_dir="/tmp/skill_manager_skills_urgent_test",
         endpoint_url=endpoint_url,
         aws_access_key_id=aws_access_key_id,
         aws_secret_access_key=aws_secret_access_key,

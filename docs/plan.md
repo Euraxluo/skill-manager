@@ -1,8 +1,8 @@
-OpenCode Skill Platform Requirements
+Skill Manager Skill Platform Requirements
 
 1. Overview
 
-This document outlines the requirements for the OpenCode Skill Platform, an extension of the existing opencode.skill backend. The goal is to provide a user-friendly frontend for managing, editing, and discovering skills, along with a robust backend server capable of independent deployment, semantic search, and versioned storage.
+This document outlines the requirements for the Skill Manager Skill Platform, an extension of the existing skill-manager backend. The goal is to provide a user-friendly frontend for managing, editing, and discovering skills, along with a robust backend server capable of independent deployment, semantic search, and versioned storage.
 
 
 
@@ -1126,7 +1126,7 @@ class S3SkillLoader:
 
     # 1. 实例化组件
 
-    loader = S3SkillLoader(bucket_name="opencode-skills")
+    loader = S3SkillLoader(bucket_name="skill-managers")
 
     router = SkillRouter() # 加载 Encoder 模型 (需要一点时间)
 
