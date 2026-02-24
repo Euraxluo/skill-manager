@@ -189,9 +189,23 @@ class SkillService:
         """
         Reset full runtime .skills root on startup.
         WHY: startup should begin from a clean runtime mirror/backend workspace.
+        Successfully handles cases where the root itself is a mount point (Docker volume).
         """
-        if self._mcp_skills_root.exists():
-            shutil.rmtree(self._mcp_skills_root)
+        if not self._mcp_skills_root.exists():
+            self._mcp_skills_root.mkdir(parents=True, exist_ok=True)
+            return
+
+        # Instead of deleting the root (which might be a mount point), delete its contents
+        for item in self._mcp_skills_root.iterdir():
+            try:
+                if item.is_dir():
+                    shutil.rmtree(item)
+                else:
+                    item.unlink()
+            except Exception as e:
+                logger.warning(f"Failed to clear {item} during startup reset: {e}")
+
+        # Ensure the root exists (it should, but just in case)
         self._mcp_skills_root.mkdir(parents=True, exist_ok=True)
 
     def _reset_mcp_skill_namespaces(self, namespaces: set[str]) -> None:

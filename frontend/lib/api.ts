@@ -6,7 +6,7 @@ const API_BASE_URL =
     ? String(import.meta.env.VITE_API_BASE_URL)
     : import.meta.env.DEV
       ? ''
-      : 'http://localhost:8000';
+      : '/api';
 
 // Backend Response Types (list returns SkillSummary-like: id, name, latest_version, namespace, ...)
 interface SkillListResponse {
@@ -157,7 +157,7 @@ class ApiClient {
    * 获取技能详情。可选 namespace（搜索场景下从 SkillMatch.namespace 传入）。
    */
   async getSkillById(id: string, namespace: string = 'default'): Promise<SkillDefinition> {
-    const path = `/v1/skills/${encodeURIComponent(id)}?namespace=${encodeURIComponent(namespace)}`;
+    const path = `/v1/skills/${encodeURIComponent(id)}/?namespace=${encodeURIComponent(namespace)}`;
     const raw = await this.request<SkillDefinition & { latest_version?: string }>('GET', path);
     return this.normalizeSkillFromBackend(raw);
   }
@@ -170,7 +170,7 @@ class ApiClient {
     version: string,
     namespace: string = 'default'
   ): Promise<SkillDefinition> {
-    const path = `/v1/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}?namespace=${encodeURIComponent(namespace)}`;
+    const path = `/v1/skills/${encodeURIComponent(id)}/versions/${encodeURIComponent(version)}/?namespace=${encodeURIComponent(namespace)}`;
     const raw = await this.request<SkillDefinition & { latest_version?: string }>('GET', path);
     return this.normalizeSkillFromBackend(raw);
   }

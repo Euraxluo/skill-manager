@@ -6,7 +6,8 @@ from pathlib import Path
 from contextlib import asynccontextmanager, AsyncExitStack
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastmcp import FastMCP
+from fastmcp import FastMCP, Context
+from fastmcp.server.dependencies import get_http_request
 
 # 加载环境变量
 from dotenv import load_dotenv
@@ -56,12 +57,64 @@ def _mcp_ok(data):
 def _mcp_error(message: str, code: str = "invalid_request"):
     return {"ok": False, "data": None, "error": {"code": code, "message": message}}
 
+
+def _resolve_namespace(ctx: Context | None, llm_namespace: str) -> str:
+    """
+    服务端强制 Namespace 围栏（Layer 1 Guardrail）
+
+    优先级:
+      1. HTTP Header `X-Namespace` — 由 Agent 配置时硬编码，用户/LLM 无法干预
+      2. LLM 传入的 namespace 参数 — 仅在无 Header 时使用（开放模式）
+
+    防攻击说明:
+      当 Header 存在时，LLM 即使被 prompt injection 攻击，
+      传入任意 namespace 值，服务端也会静默丢弃并强制使用 Header 值。
+
+    实现说明:
+      使用 FastMCP 官方推荐的 get_http_request() 读取 HTTP 请求，
+      比 ctx.request_context.request 更可靠，在所有传输层均可工作。
+      在 stdio/测试上下文中会抛出 LookupError，自动降级到 LLM 参数。
+    """
+    try:
+        request = get_http_request()
+        header_ns = request.headers.get("x-namespace", "").strip()
+        if header_ns:
+            logger.debug("[guardrail] namespace enforced by X-Namespace header: %s", header_ns)
+            return _require_namespace(header_ns)  # 仍然校验格式，防止 Header 注入
+    except LookupError:
+        pass  # 非 HTTP 上下文（stdio/测试），降级到 LLM 参数
+    except Exception:
+        pass
+    return _require_namespace(llm_namespace)
+
 # Initialize FastMCP (Tools will be registered below)
 mcp = FastMCP("Skill Manager")
 
 # 1. Create MCP ASGI App
 # We create it here to access its lifespan
 mcp_asgi = mcp.http_app(path="/")
+
+# Register MCP Provider at top level for better testability and discovery
+watch_enabled = os.getenv("SKILL_PROVIDER_WATCH", "1") == "1"
+try:
+    watch_rescan_interval = float(
+        os.getenv("SKILL_PROVIDER_RESCAN_INTERVAL_SECONDS", "10")
+    )
+except ValueError:
+    watch_rescan_interval = 10.0
+
+mcp.add_provider(
+    NamespacedSkillsDirectoryProvider(
+        root=SKILLS_DIR,
+        watch_enabled=watch_enabled,
+        watch_rescan_interval_seconds=watch_rescan_interval,
+    )
+)
+logger.info(
+    "MCP Namespaced Provider registered (watch=%s, rescan_interval=%.1fs)",
+    watch_enabled,
+    watch_rescan_interval,
+)
 
 # ==========================================
 # Lifecycle Management
@@ -118,27 +171,6 @@ async def lifespan(app: FastAPI):
                     logger.info(f"Starting background download queue for {name}")
                     await loader_inst.download_queue.start_background_download()
 
-            # F. Register MCP Provider
-            if hasattr(mcp, 'add_provider'):
-                 watch_enabled = os.getenv("SKILL_PROVIDER_WATCH", "1") == "1"
-                 try:
-                     watch_rescan_interval = float(
-                         os.getenv("SKILL_PROVIDER_RESCAN_INTERVAL_SECONDS", "10")
-                     )
-                 except ValueError:
-                     watch_rescan_interval = 10.0
-                 mcp.add_provider(
-                     NamespacedSkillsDirectoryProvider(
-                         root=SKILLS_DIR,
-                         watch_enabled=watch_enabled,
-                         watch_rescan_interval_seconds=watch_rescan_interval,
-                     )
-                 )
-                 logger.info(
-                     "MCP Namespaced Provider registered (watch=%s, rescan_interval=%.1fs)",
-                     watch_enabled,
-                     watch_rescan_interval,
-                 )
 
         except Exception as e:
             logger.error(f"Startup failed: {e}", exc_info=True)
@@ -158,17 +190,18 @@ async def lifespan(app: FastAPI):
 # ==========================================
 
 @mcp.tool()
-async def search_skills(query: str, namespace: str, limit: int = 5) -> dict:
+async def search_skills(query: str, namespace: str, limit: int = 5, ctx: Context = None) -> dict:  # noqa: ctx injected by FastMCP
     """
     Search for relevant skills in a specific namespace using semantic search.
-    
+
     Args:
         query: Search query
-        namespace: Namespace to search in (required)
+        namespace: Namespace to search in. If the server enforces a namespace via
+                   X-Namespace HTTP header, this parameter is ignored (guardrail).
         limit: Maximum number of results
     """
     try:
-        ns = _require_namespace(namespace)
+        ns = _resolve_namespace(ctx, namespace)  # ctx may be None in non-HTTP context
         service = get_skill_service()
         results = await service.search_skills(query=query, limit=limit, namespace=ns)
         payload = [
@@ -189,19 +222,20 @@ async def search_skills(query: str, namespace: str, limit: int = 5) -> dict:
         return _mcp_error("search failed", code="internal_error")
 
 @mcp.tool()
-async def get_skill(skill_id: str, namespace: str) -> dict:
+async def get_skill(skill_id: str, namespace: str, ctx: Context = None) -> dict:  # noqa
     """
     Retrieve specific skill content from a namespace.
-    
+
     Args:
         skill_id: Skill ID
-        namespace: Namespace (required)
-    
+        namespace: Namespace. If the server enforces a namespace via
+                   X-Namespace HTTP header, this parameter is ignored (guardrail).
+
     Returns:
         JSON object envelope containing skill details and resources list.
     """
     try:
-        ns = _require_namespace(namespace)
+        ns = _resolve_namespace(ctx, namespace)
     except ValueError as e:
         return _mcp_error(str(e), code="invalid_namespace")
     try:
@@ -296,10 +330,10 @@ async def list_namespaces() -> dict:
         return _mcp_error("list namespaces failed", code="internal_error")
 
 @mcp.tool()
-async def list_skills_in_namespace(namespace: str, limit: int = 20) -> dict:
+async def list_skills_in_namespace(namespace: str, limit: int = 20, ctx: Context = None) -> dict:  # noqa
     """List skills in a specific namespace."""
     try:
-        ns = _require_namespace(namespace)
+        ns = _resolve_namespace(ctx, namespace)
     except ValueError as e:
         return _mcp_error(str(e), code="invalid_namespace")
     if limit <= 0:

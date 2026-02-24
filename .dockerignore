@@ -1,0 +1,38 @@
+# Git / VCS
+.git
+.gitignore
+
+# Python 缓存和虚拟环境
+__pycache__
+*.py[cod]
+*.so
+.venv
+.uv-cache
+.pytest_cache
+*.egg-info
+
+# 前端构建缓存
+frontend/node_modules
+frontend/dist
+frontend/.vite
+
+# 开发环境文件
+.env
+.env.*
+!.env.example
+.cursor
+.idea
+.vscode
+
+# 运行时数据（容器内生成）
+.skills/
+/tmp/
+
+# 文档 / 示例（减小镜像体积）
+docs/
+*.md
+!README.md
+
+# OS
+.DS_Store
+Thumbs.db
