@@ -1,4 +1,4 @@
-# --- Python ---
+# Python artifacts
 __pycache__/
 *.py[cod]
 *$py.class
@@ -10,69 +10,90 @@ dist/
 downloads/
 eggs/
 .eggs/
+lib/
 lib64/
 parts/
 sdist/
 var/
 wheels/
+share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+MANIFEST
 
-# Virtual environments
+# Virtual envs and package managers
 .venv/
 venv/
 ENV/
 env/
-
-# uv
+env.bak/
+venv.bak/
 .uv/
+.uv-cache/
+.pdm-python
+.pdm-build/
+.pixi
 
-# Testing / coverage
+# Testing, type checking, and coverage
 .pytest_cache/
+.tox/
+.nox/
 .coverage
 .coverage.*
 htmlcov/
-.tox/
-.nox/
+.cache/
+.hypothesis/
+.mypy_cache/
+.pyre/
+.pytype/
+.ruff_cache/
+.dmypy.json
+dmypy.json
 
-# --- Environment & secrets ---
+# Environment and secrets
 .env
 .env.*
 !.env.example
+.envrc
+*.pem
+*.key
+*.crt
 
-# --- Frontend (Vite / pnpm) ---
+# Frontend (Vite / pnpm)
 node_modules/
 frontend/node_modules/
 dist/
 frontend/dist/
-*.local
-
-# Build & cache
 .vite/
 *.tsbuildinfo
+*.local
 
-# --- IDE / Editor ---
+# IDE / editor
 .idea/
 .vscode/
 *.swp
 *.swo
 *~
+.cursor/
+.cursorignore
+.cursorindexingignore
 
-# --- OS ---
+# OS files
 .DS_Store
 Thumbs.db
 
-# --- Logs & temp ---
+# Logs and temp
 *.log
 *.tmp
 *.temp
-.cache/
 
-# --- Optional: 大模型权重（若从远端下载可取消注释）---
-# search/model/
-# search/rerank_model/
+# Docs / notebooks
+docs/_build/
+.ipynb_checkpoints
 
+# Project local
 .skills/
-.uv-cache
-.cursor
+marimo/_static/
+marimo/_lsp/
+__marimo__/
